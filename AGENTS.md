@@ -91,6 +91,12 @@ do not make a mechanical `prev` to `final` replacement.
   copy a validated `README.md` artifact into the current same-repository head.
 - The README publisher requires `UPDATE_PR_TOKEN` and must not fall back to
   `GITHUB_TOKEN`: its commit needs to trigger the normal pull-request workflows.
+- `.github/workflows/auto-merge.yml` squash-merges a passing pull request when
+  its author is `27Aaron`, `3ayonara`, or `dependabot[bot]` and the head
+  repository is this one. It runs from the default branch on `workflow_run`,
+  must not check out pull-request code, and must use `UPDATE_PR_TOKEN` rather
+  than `GITHUB_TOKEN`. Leave `automation/update-sources` to the updater's own
+  merge job so a failed updater is not merged.
 
 ## Package Sources and Updates
 

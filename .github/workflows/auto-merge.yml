@@ -1,0 +1,97 @@
+name: Auto-merge trusted pull requests
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+
+permissions: {}
+
+concurrency:
+  group: auto-merge-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Squash merge after CI
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # Runs the workflow from the default branch and never checks out the
+      # pull request. A pull_request workflow that used this token could be
+      # edited by the pull request to read it.
+      - name: Merge when the author is trusted
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_PR_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        shell: bash
+        run: |
+          set -o errexit
+          set -o nounset
+          set -o pipefail
+
+          if [[ -z ${GH_TOKEN:-} ]]; then
+            echo "::notice::UPDATE_PR_TOKEN is not configured; leaving the pull request open" >&2
+            exit 0
+          fi
+          if [[ -z ${PR_NUMBER:-} ]]; then
+            echo "CI run is not associated with a same-repository pull request"
+            exit 0
+          fi
+
+          pull_request=$(gh pr view "$PR_NUMBER" --json author,headRefName,headRefOid,headRepository,isDraft,state)
+          author=$(jq --exit-status --raw-output '.author.login' <<<"$pull_request")
+          head_repository=$(jq --exit-status --raw-output '.headRepository.nameWithOwner' <<<"$pull_request")
+          head_ref=$(jq --exit-status --raw-output '.headRefName' <<<"$pull_request")
+          head_sha=$(jq --exit-status --raw-output '.headRefOid' <<<"$pull_request")
+          state=$(jq --exit-status --raw-output '.state' <<<"$pull_request")
+          draft=$(jq --exit-status --raw-output '.isDraft' <<<"$pull_request")
+
+          if [[ $state != "OPEN" || $draft != "false" ]]; then
+            echo "Pull request #$PR_NUMBER is $state (draft: $draft); nothing to merge"
+            exit 0
+          fi
+          if [[ $head_repository != "$GH_REPO" ]]; then
+            echo "Pull request #$PR_NUMBER is from $head_repository; not merging a fork"
+            exit 0
+          fi
+          if [[ $head_ref == "automation/update-sources" ]]; then
+            echo "The dependency updater merges this branch itself when no updater failed"
+            exit 0
+          fi
+
+          case $author in
+            27Aaron | 3ayonara | dependabot\[bot\]) ;;
+            *)
+              echo "Author $author is not auto-merged"
+              exit 0
+              ;;
+          esac
+
+          if [[ $head_sha != "$HEAD_SHA" ]]; then
+            echo "Pull request moved to $head_sha after this CI run ($HEAD_SHA); this run merges nothing"
+            exit 0
+          fi
+
+          if ! gh pr checks "$PR_NUMBER" --watch --fail-fast --interval 20; then
+            echo "::error::Checks failed; leaving pull request #$PR_NUMBER open" >&2
+            exit 1
+          fi
+
+          current_sha=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
+          if [[ $current_sha != "$HEAD_SHA" ]]; then
+            echo "::error::New commits appeared while waiting for checks; this run merges nothing" >&2
+            exit 1
+          fi
+
+          gh pr merge --squash --delete-branch "$PR_NUMBER"
