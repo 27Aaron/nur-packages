@@ -198,7 +198,7 @@ jobs:
 
           git check-ref-format "refs/heads/$HEAD_REF"
           gh auth setup-git
-          git -C pull-request config user.name "Aaron's Bot"
+          git -C pull-request config user.name "Aaron's Agent"
           git -C pull-request config user.email "155336205+3ayonara@users.noreply.github.com"
           git -C pull-request add README.md
           git -C pull-request commit \

@@ -220,8 +220,8 @@ jobs:
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.UPDATE_PR_TOKEN || github.token }}
-          author: "Aaron's Bot <155336205+3ayonara@users.noreply.github.com>"
-          committer: "Aaron's Bot <155336205+3ayonara@users.noreply.github.com>"
+          author: "Aaron's Agent <155336205+3ayonara@users.noreply.github.com>"
+          committer: "Aaron's Agent <155336205+3ayonara@users.noreply.github.com>"
           branch: automation/update-sources
           delete-branch: true
           commit-message: |
