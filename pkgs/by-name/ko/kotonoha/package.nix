@@ -47,6 +47,8 @@ python3Packages.buildPythonApplication (finalAttrs: {
   dependencies = with python3Packages; [
     aiohttp
     dbus-fast
+    keyring
+    mutagen
     pyqt6
     pyyaml
     qasync
@@ -80,6 +82,7 @@ python3Packages.buildPythonApplication (finalAttrs: {
   pythonImportsCheck = [
     "kotonoha"
     "kotonoha.platform.native"
+    "kotonoha.lyrics.lyricsfile_parser"
     "PyQt6.QtCore"
     "PyQt6.QtSvg"
   ];
