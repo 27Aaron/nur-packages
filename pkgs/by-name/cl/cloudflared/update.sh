@@ -26,15 +26,7 @@ if [[ $current_version == "$latest_version" ]]; then
   exit 0
 fi
 
-if ! jq --exit-status --null-input \
-  --arg current "$current_version" \
-  --arg latest "$latest_version" '
-    def parts: split(".") | map(tonumber);
-    ($latest | parts) > ($current | parts)
-  ' >/dev/null; then
-  echo "Refusing to downgrade cloudflared from $current_version to $latest_version" >&2
-  exit 1
-fi
+require_newer_version cloudflared "$current_version" "$latest_version"
 
 echo "Updating cloudflared from $current_version to $latest_version"
 source_url="https://github.com/cloudflare/cloudflared/archive/refs/tags/${latest_version}.tar.gz"
@@ -60,21 +52,7 @@ if build_candidate \
   exit 1
 fi
 
-if ! rg --fixed-strings --quiet "specified: $dummy_sha256" "$build_log"; then
-  echo "The candidate build failed before checking vendorHash:" >&2
-  tail -n 120 "$build_log" >&2
-  exit 1
-fi
-
-vendor_hash=$(
-  sed -n "/specified: $dummy_sha256/,/got:/ { s/^.*got:[[:space:]]*//p; }" "$build_log" \
-    | head -n 1
-)
-if [[ ! $vendor_hash =~ ^sha256-[A-Za-z0-9+/]{43}=$ ]]; then
-  echo "Could not extract vendorHash from the failed build:" >&2
-  tail -n 120 "$build_log" >&2
-  exit 1
-fi
+vendor_hash=$(hash_from_build_log "$build_log" "vendorHash")
 
 version_data=$(jq --null-input \
   --arg version "$latest_version" \

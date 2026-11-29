@@ -21,13 +21,7 @@ if [[ $current_version == "$latest_version" ]]; then
   exit 0
 fi
 
-if ! jq --exit-status --null-input \
-  --arg current "$current_version" \
-  --arg latest "$latest_version" \
-  'def parts: split(".") | map(tonumber); ($latest | parts) > ($current | parts)' >/dev/null; then
-  echo "Refusing to downgrade geolite2 from $current_version to $latest_version" >&2
-  exit 1
-fi
+require_newer_version geolite2 "$current_version" "$latest_version"
 
 asset_url() {
   local name=$1

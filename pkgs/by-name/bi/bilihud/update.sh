@@ -23,13 +23,7 @@ if [[ $current_version == "$latest_version" ]]; then
   exit 0
 fi
 
-if ! jq --exit-status --null-input \
-  --arg current "$current_version" \
-  --arg latest "$latest_version" \
-  'def parts: split(".") | map(tonumber); ($latest | parts) > ($current | parts)' >/dev/null; then
-  echo "Refusing to downgrade bilihud from $current_version to $latest_version" >&2
-  exit 1
-fi
+require_newer_version bilihud "$current_version" "$latest_version"
 
 echo "Updating bilihud from $current_version to $latest_version"
 build_log=$(mktemp)
@@ -48,21 +42,7 @@ if build_candidate "$repository_root" "$package_file" "$candidate_data" >"$build
   exit 1
 fi
 
-if ! rg --fixed-strings --quiet "specified: $dummy_sha256" "$build_log"; then
-  echo "The candidate build failed before checking the source hash:" >&2
-  tail -n 120 "$build_log" >&2
-  exit 1
-fi
-
-source_hash=$(
-  sed -n "/specified: $dummy_sha256/,/got:/ { s/^.*got:[[:space:]]*//p; }" "$build_log" \
-    | head -n 1
-)
-if [[ ! $source_hash =~ ^sha256-[A-Za-z0-9+/]{43}=$ ]]; then
-  echo "Could not extract the source hash from the failed build:" >&2
-  tail -n 120 "$build_log" >&2
-  exit 1
-fi
+source_hash=$(hash_from_build_log "$build_log" "source hash")
 
 version_data=$(jq --null-input \
   --arg version "$latest_version" \
