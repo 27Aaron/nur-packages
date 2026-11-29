@@ -4,6 +4,7 @@ pkgs.writeShellApplication {
   runtimeInputs = with pkgs; [
     bash
     coreutils
+    diffutils
     gitMinimal
     jq
     nix

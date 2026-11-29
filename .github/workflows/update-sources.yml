@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 30
     outputs:
       changed: ${{ steps.detect.outputs.changed }}
+      failed: ${{ steps.detect.outputs.failed }}
+      failures: ${{ steps.detect.outputs.failures }}
       patch: ${{ steps.serialize.outputs.patch }}
       summary: ${{ steps.summarize.outputs.summary }}
     steps:
@@ -73,9 +75,34 @@ jobs:
             exit 1
           fi
 
+          # A crash before any package is recorded still has to fail the run.
+          # Recorded package failures are copied as-is.
+          if [[ "${{ steps.update_sources.outcome }}" == "failure" && ! -s "$RUNNER_TEMP/failed-updates" ]]; then
+            printf '%s\n' "update-sources" >>"$RUNNER_TEMP/failed-updates"
+          fi
+
           git diff --name-only --output="$RUNNER_TEMP/changed-files" HEAD
+
+          if [[ -s "$RUNNER_TEMP/failed-updates" ]]; then
+            echo "failed=true" >>"$GITHUB_OUTPUT"
+            {
+              echo "failures<<UPDATE_FAILURES_EOF"
+              cat "$RUNNER_TEMP/failed-updates"
+              echo "UPDATE_FAILURES_EOF"
+            } >>"$GITHUB_OUTPUT"
+            echo "Updaters failed and were left unchanged:" >&2
+            sed 's/^/  - /' "$RUNNER_TEMP/failed-updates" >&2
+          else
+            echo "failed=false" >>"$GITHUB_OUTPUT"
+            echo "failures=" >>"$GITHUB_OUTPUT"
+          fi
+
           if [[ ! -s $RUNNER_TEMP/changed-files ]]; then
             echo "changed=false" >>"$GITHUB_OUTPUT"
+            if [[ -s "$RUNNER_TEMP/failed-updates" ]]; then
+              echo "::error::Package updaters failed and produced no file changes." >&2
+              exit 1
+            fi
             exit 0
           fi
 
@@ -146,6 +173,22 @@ jobs:
           git diff --binary --output="$RUNNER_TEMP/source-updates.patch" HEAD
           echo "patch=$(base64 --wrap=0 "$RUNNER_TEMP/source-updates.patch")" >>"$GITHUB_OUTPUT"
 
+  report-failures:
+    name: Report failed updaters
+    needs: update
+    if: always() && needs.update.outputs.failed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail the workflow when an updater failed
+        env:
+          FAILED_UPDATERS: ${{ needs.update.outputs.failures }}
+        shell: bash
+        run: |
+          echo "::error::One or more package updaters failed and were left unchanged."
+          printf '%s\n' "$FAILED_UPDATERS"
+          exit 1
+
   publish:
     name: Publish dependency update pull request
     needs: update
@@ -197,7 +240,7 @@ jobs:
             ## Automation
 
             Created by the scheduled dependency updater. Merges automatically
-            once every required check passes.
+            once every required check passes and no updater failed.
           assignees: 27Aaron
           labels: |
             automation
@@ -208,7 +251,7 @@ jobs:
   merge:
     name: Auto-merge after checks pass
     needs: [update, publish]
-    if: needs.update.outputs.changed == 'true'
+    if: needs.update.outputs.changed == 'true' && needs.update.outputs.failed != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
