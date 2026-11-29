@@ -153,16 +153,18 @@ jobs:
                   repo = builtins.getFlake ("path:" + toString ./.);
                   names = builtins.fromJSON (builtins.getEnv "NUR_PACKAGES");
                   systems = builtins.attrNames repo.legacyPackages;
+                  packagesFor = system: builtins.getAttr system repo.legacyPackages;
                   changelog = name:
                     let
                       available = builtins.filter (
-                        system: repo.legacyPackages.${system} ? ${name}
+                        system: builtins.hasAttr name (packagesFor system)
                       ) systems;
+                      selected = packagesFor (builtins.head available);
                     in
                     if available == [ ] then
                       ""
                     else
-                      repo.legacyPackages.${builtins.head available}.${name}.meta.changelog or "";
+                      (builtins.getAttr name selected).meta.changelog or "";
                 in
                 builtins.listToAttrs (map (name: { inherit name; value = changelog name; }) names)
               '
