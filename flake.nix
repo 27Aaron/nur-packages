@@ -1,5 +1,11 @@
 {
   description = "Aaron's personal Nix package repository";
+
+  nixConfig = {
+    extra-substituters = [ "https://aaron.cachix.org" ];
+    extra-trusted-public-keys = [ "aaron.cachix.org-1:Dgj1ynqMRfw7ou/sfTxD9ycWyMtmNDK9wgDZZNJ8xRc=" ];
+  };
+
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   outputs =
     {

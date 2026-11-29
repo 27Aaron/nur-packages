@@ -29,6 +29,15 @@ jobs:
         with:
           github_access_token: ${{ github.token }}
 
+      # Public cache. Fork pull requests have no token and only pull.
+      # Signing is managed by Cachix, so there is no signing key.
+      - name: Set up Cachix
+        uses: cachix/cachix-action@v17
+        with:
+          name: aaron
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+
       # The same suite scripts/check.sh runs locally: formatting, evaluation
       # on every supported system, a real build of all checks and packages,
       # the generated README table, updater coverage, shell syntax, the
