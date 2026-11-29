@@ -42,6 +42,13 @@ jobs:
           extra_nix_config: |
             log-lines = 25
 
+      # Push the candidate builds so the pull request's CI can substitute them.
+      - name: Set up Cachix
+        uses: cachix/cachix-action@v17
+        with:
+          name: aaron
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
       - name: Update flake lock
         run: nix flake update
 
