@@ -75,23 +75,42 @@ fi
 nix eval --impure --json --expr '
   let
     repository = builtins.getFlake ("path:" + toString ./.);
+    inherit (repository.inputs.nixpkgs) lib;
     systems = builtins.attrNames repository.packages;
+    licenseText =
+      license:
+      if builtins.isList license then
+        lib.concatMapStringsSep ", " licenseText license
+      else
+        let
+          spdxId = license.spdxId or "";
+          shortName = license.shortName or "";
+        in
+        if spdxId != "" then spdxId else shortName;
     metadataFor =
       packages:
       builtins.mapAttrs (
-        _name: package:
+        name: package:
         let
           homepage = package.meta.homepage or "";
+          rawLicense = package.meta.license or null;
+          license = if rawLicense == null then "" else licenseText rawLicense;
         in
-        {
-          version = package.version or "";
-          description = package.meta.description or "";
-          homepage =
-            if builtins.isList homepage then
-              if homepage == [ ] then "" else builtins.head homepage
-            else
-              homepage;
-        }
+        if rawLicense == null then
+          throw "Package license is missing: ${name}"
+        else if license == "" then
+          throw "Package license has no SPDX id or short name: ${name}"
+        else
+          {
+            description = package.meta.description or "";
+            mainProgram = package.meta.mainProgram or "";
+            inherit license;
+            homepage =
+              if builtins.isList homepage then
+                if homepage == [ ] then "" else builtins.head homepage
+              else
+                homepage;
+          }
       ) packages;
     mergeMetadata =
       result: metadata:
@@ -145,58 +164,65 @@ nix eval --impure --json --expr '
 while IFS= read -r -d '' package_file; do
   package_directory=${package_file%/package.nix}
   package_name=${package_directory##*/}
+  documentation=""
+  if [[ -f $package_directory/README.md && ! -L $package_directory/README.md ]]; then
+    documentation="$package_directory/README.md"
+  fi
 
-  jq --exit-status --compact-output \
+  jq --exit-status --raw-output \
     --arg name "$package_name" \
     --arg path "$package_directory" \
+    --arg documentation "$documentation" \
     '
-      def markdown_text:
+      def text:
         tostring
         | gsub("[\\r\\n\\t]+"; " ")
-        | gsub("\\|"; "\\\\|");
+        | gsub("<"; "&lt;")
+        | gsub(">"; "&gt;");
 
-      def platform_label:
-        if . == ["aarch64-darwin", "aarch64-linux", "x86_64-linux"] then "Darwin, Linux"
+      # The common case is every supported system, so the entry stays quiet.
+      def platform_note:
+        if . == ["aarch64-darwin", "aarch64-linux", "x86_64-linux"] then ""
         elif . == ["aarch64-linux", "x86_64-linux"] then "Linux"
         elif . == ["aarch64-darwin"] then "Darwin"
-        else map(markdown_text) | join(", ")
+        else map(text) | join(", ")
         end;
 
       .[$name] as $package
       | if $package == null then
           error("Package output is missing: " + $name)
-        elif ($package.version // "") == "" then
-          error("Package version is missing: " + $name)
         elif ($package.description // "") == "" then
           error("Package description is missing: " + $name)
         elif ($package.homepage // "") == "" then
           error("Package homepage is missing: " + $name)
+        elif ($package.license // "") == "" then
+          error("Package license is missing: " + $name)
         elif ($package.platforms | type) != "array" or ($package.platforms | length) == 0 then
           error("Package platforms are missing: " + $name)
         else
-          {
-            name: "[" + ($name | markdown_text) + "](" + $package.homepage + ")",
-            path: "[`" + ($name | markdown_text) + "`](./" + $path + ")",
-            platforms: ($package.platforms | platform_label),
-            version: ($package.version | markdown_text),
-            description: ($package.description | markdown_text)
-          }
+          "<details>\n"
+          + "<summary><strong><a href=\"" + ($package.homepage | text) + "\">" + ($name | text) + "</a></strong> - "
+          + ($package.description | text) + "</summary>\n\n"
+          + "- **License**: " + ($package.license | text) + "\n"
+          + "- **Homepage**: " + ($package.homepage | text) + "\n"
+          + (if ($package.mainProgram // "") == "" then ""
+             else "- **Usage**: `nix run github:27Aaron/nur-packages#" + ($name | text) + "`\n"
+             end)
+          + (if $documentation == "" then ""
+             else "- **Documentation**: [README.md](./" + $documentation + ")\n"
+             end)
+          + (if ($package.platforms | platform_note) == "" then ""
+             else "- **Platforms**: " + ($package.platforms | platform_note) + "\n"
+             end)
+          + "- **Nix**: [package.nix](./" + $path + "/package.nix)\n"
+          + "\n</details>"
         end
     ' "$metadata_file" >>"$rows_file"
 done <"$package_files"
 
 {
   printf '\n'
-  jq --slurp --raw-output '
-    def render_row($cells):
-      "| " + ($cells | join(" | ")) + " |";
-
-    . as $packages
-    | ["Name", "Path", "Platforms", "Version", "Description"] as $headers
-    | render_row($headers),
-      render_row($headers | map("---")),
-      ($packages[] | render_row([.name, .path, .platforms, .version, .description]))
-  ' "$rows_file"
+  cat "$rows_file"
 } >"$section_file"
 
 inside_section=false
