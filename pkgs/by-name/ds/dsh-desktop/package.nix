@@ -85,28 +85,30 @@ let
     "@deepseek-ai/dsh-client-ui-sidebar-browser"
     "@deepseek-ai/dsh-client-ui-theme"
     "@deepseek-ai/dsh-deepseek-account"
+    "@deepseek-ai/dsh-error"
     "@deepseek-ai/dsh-home-paths"
     "@deepseek-ai/dsh-official-bundles"
     "@deepseek-ai/dsh-plugin-manager"
     "@deepseek-ai/dsh-util-file-drag"
+    "@deepseek-ai/dsh-util-values"
     "@deepseek-ai/node-addon-system"
   ];
 
   # Host dependencies resolved by bare name at startup. Linked, not copied:
   # pnpm's layout is relative symlinks, and copying the subtree dangles them.
-  # Mirrors apps/desktop-host/package.json: upstream dropped libreoffice-kit,
-  # dsh-skill-office, dsh-tool-workspace-dependencies and dsh-home-paths from
-  # the Host manifest, and added dsh-plugin-manager.
+  # Mirrors the production workspace dependencies declared by the Host manifest.
   hostDependencies = [
     "cordis"
     "dsh-agent"
     "dsh-app-boot"
     "dsh-client-connection"
     "dsh-deepseek-account"
+    "dsh-host-authentication-desktop"
     "dsh-host-webserver"
     "dsh-jobs"
     "dsh-plugin-manager"
     "dsh-schedule"
+    "dsh-shared-texture"
     "dsh-workspace"
   ];
 

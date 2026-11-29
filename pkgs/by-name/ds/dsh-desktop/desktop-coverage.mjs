@@ -26,6 +26,51 @@ import { dirname, join, relative } from "node:path"
  */
 const SPECIFIER = /(?:from|require|import)\s*\(?\s*["\x27]([^"\x27]+)["\x27]/gu
 
+/**
+ * The shipped bundle inlines dependencies and keeps their documentation. Those
+ * comments contain example imports (`import { Composer, Parser } from 'yaml'`)
+ * that the shell never loads. Drop comments before matching, but leave string
+ * and template literals intact so a URL cannot swallow the code after it.
+ */
+function stripComments(source) {
+  let out = ""
+  let index = 0
+  while (index < source.length) {
+    const current = source[index]
+    const next = source[index + 1]
+    if (current === "\"" || current === "'" || current === "`") {
+      const quote = current
+      out += source[index++]
+      while (index < source.length) {
+        const character = source[index]
+        if (character === "\\") {
+          out += source[index++]
+          if (index < source.length) out += source[index++]
+          continue
+        }
+        out += source[index++]
+        if (character === quote) break
+      }
+      continue
+    }
+    if (current === "/" && (next === "/" || next === "*")) {
+      out += " "
+      if (next === "/") {
+        index += 2
+        while (index < source.length && source[index] !== "\n") index++
+      } else {
+        index += 2
+        while (index + 1 < source.length && !(source[index] === "*" && source[index + 1] === "/")) index++
+        index = Math.min(source.length, index + 2)
+      }
+      continue
+    }
+    out += current
+    index++
+  }
+  return out
+}
+
 /** Specifiers main.js probes inside a try/catch, so they may stay unresolved. */
 const OPTIONAL = new Set(["node-addon-require-builtin"])
 
@@ -62,7 +107,7 @@ function checkApplication(root) {
   let scanned = 0
   for (const file of shippedSources(root)) {
     scanned += 1
-    const body = readFileSync(file, "utf8")
+    const body = stripComments(readFileSync(file, "utf8"))
     const seen = new Set()
     for (const match of body.matchAll(SPECIFIER)) {
       const specifier = match[1]
