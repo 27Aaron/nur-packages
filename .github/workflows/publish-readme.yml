@@ -1,9 +1,9 @@
-name: Publish README package index
+name: README publish
 
 on:
   workflow_run:
     workflows:
-      - Generate README package index
+      - README
     types:
       - completed
 
@@ -11,7 +11,7 @@ permissions: {}
 
 jobs:
   publish:
-    name: Commit generated package table
+    name: Publish
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&

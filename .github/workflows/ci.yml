@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate repository with Nix
+    name: Check
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
