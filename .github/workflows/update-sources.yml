@@ -28,7 +28,9 @@ jobs:
       failed: ${{ steps.detect.outputs.failed }}
       failures: ${{ steps.detect.outputs.failures }}
       patch: ${{ steps.serialize.outputs.patch }}
-      summary: ${{ steps.summarize.outputs.summary }}
+      title: ${{ steps.summarize.outputs.title }}
+      body: ${{ steps.summarize.outputs.body }}
+      message: ${{ steps.summarize.outputs.message }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -131,34 +133,107 @@ jobs:
           set -o nounset
           set -o pipefail
 
-          {
-            while IFS= read -r changed_file; do
-              if [[ $changed_file =~ ^pkgs/by-name/[^/]+/[^/]+/hashes\.json$ ]]; then
-                package=$(basename "$(dirname "$changed_file")")
-                old_version=$(git show "HEAD:$changed_file" | jq --exit-status --raw-output .version)
-                new_version=$(jq --exit-status --raw-output .version "$changed_file")
-                echo "- $package: $old_version → $new_version"
-              elif [[ $changed_file == "flake.lock" ]]; then
-                old_rev=$(git show HEAD:flake.lock | jq --raw-output '.nodes.nixpkgs.locked.rev | .[0:8]')
-                new_rev=$(jq --raw-output '.nodes.nixpkgs.locked.rev | .[0:8]' flake.lock)
-                echo "- nixpkgs: \`$old_rev\` → \`$new_rev\`"
-              fi
-            done <"$RUNNER_TEMP/changed-files"
-          } >"$RUNNER_TEMP/summary.md"
+          # name<TAB>old<TAB>new, packages sorted by name. nixpkgs is appended below.
+          entries=$(mktemp)
+          while IFS= read -r changed_file; do
+            if [[ $changed_file =~ ^pkgs/by-name/[^/]+/[^/]+/hashes\.json$ ]]; then
+              package=$(basename "$(dirname "$changed_file")")
+              old_version=$(git show "HEAD:$changed_file" | jq --exit-status --raw-output .version)
+              new_version=$(jq --exit-status --raw-output .version "$changed_file")
+              printf '%s\t%s\t%s\n' "$package" "$old_version" "$new_version"
+            fi
+          done <"$RUNNER_TEMP/changed-files" | sort >"$entries"
 
-          if [[ -s "$RUNNER_TEMP/failed-updates" ]]; then
-            {
-              echo ""
-              echo "### Failed updaters (left unchanged)"
-              echo ""
-              sed 's/^/- /' "$RUNNER_TEMP/failed-updates"
-            } >>"$RUNNER_TEMP/summary.md"
+          changelogs='{}'
+          if [[ -s $entries ]]; then
+            NUR_PACKAGES=$(cut -f1 "$entries" | jq --raw-input --slurp --compact-output 'split("\n") | map(select(length > 0))')
+            changelogs=$(
+              NUR_PACKAGES=$NUR_PACKAGES nix eval --impure --json --no-write-lock-file --expr '
+                let
+                  repo = builtins.getFlake ("path:" + toString ./.);
+                  names = builtins.fromJSON (builtins.getEnv "NUR_PACKAGES");
+                  systems = builtins.attrNames repo.legacyPackages;
+                  changelog = name:
+                    let
+                      available = builtins.filter (
+                        system: repo.legacyPackages.${system} ? ${name}
+                      ) systems;
+                    in
+                    if available == [ ] then
+                      ""
+                    else
+                      repo.legacyPackages.${builtins.head available}.${name}.meta.changelog or "";
+                in
+                builtins.listToAttrs (map (name: { inherit name; value = changelog name; }) names)
+              '
+            )
+          fi
+
+          titles=()
+          urls=()
+          while IFS=$'\t' read -r package old_version new_version; do
+            url=$(jq --raw-output --arg name "$package" '.[$name] // ""' <<<"$changelogs")
+            titles+=("$package: $old_version -> $new_version")
+            urls+=("$url")
+          done <"$entries"
+
+          if grep --quiet --line-regexp --fixed-strings flake.lock "$RUNNER_TEMP/changed-files"; then
+            old_rev=$(git show HEAD:flake.lock | jq --exit-status --raw-output '.nodes.nixpkgs.locked.rev')
+            new_rev=$(jq --exit-status --raw-output '.nodes.nixpkgs.locked.rev' flake.lock)
+            titles+=("nixpkgs: ${old_rev:0:8} -> ${new_rev:0:8}")
+            urls+=("https://github.com/NixOS/nixpkgs/compare/${old_rev}...${new_rev}")
+          fi
+
+          if ((${#titles[@]} == 0)); then
+            title="docs(readme): refresh package index"
+            body="Regenerate the package index from evaluated flake metadata."
+          elif ((${#titles[@]} == 1)); then
+            title="${titles[0]}"
+            body="${urls[0]}"
+          else
+            title=$(printf '%s, ' "${titles[@]}")
+            title=${title%, }
+            # Pull request titles cap at 256, and the squash subject also
+            # appends the pull request number.
+            if ((${#title} > 240)); then
+              title="${titles[0]} (+$((${#titles[@]} - 1)))"
+            fi
+            body=""
+            for ((i = 0; i < ${#titles[@]}; i++)); do
+              if ((i > 0)); then
+                body+=$'\n\n'
+              fi
+              body+="${titles[i]}"
+              if [[ -n ${urls[i]} ]]; then
+                body+=$'\n'"${urls[i]}"
+              fi
+            done
+          fi
+
+          if [[ -s $RUNNER_TEMP/failed-updates ]]; then
+            if [[ -n $body ]]; then
+              body+=$'\n\n'
+            fi
+            body+="Failed updaters, left unchanged:"$'\n'
+            body+=$(sed 's/^/- /' "$RUNNER_TEMP/failed-updates")
+          fi
+
+          if [[ -n $body ]]; then
+            message="${title}"$'\n\n'"${body}"
+          else
+            message="$title"
           fi
 
           {
-            echo "summary<<UPDATE_SUMMARY_EOF"
-            cat "$RUNNER_TEMP/summary.md"
-            echo "UPDATE_SUMMARY_EOF"
+            echo "title<<UPDATE_TITLE_EOF"
+            printf '%s\n' "$title"
+            echo "UPDATE_TITLE_EOF"
+            echo "body<<UPDATE_BODY_EOF"
+            printf '%s\n' "$body"
+            echo "UPDATE_BODY_EOF"
+            echo "message<<UPDATE_MESSAGE_EOF"
+            printf '%s\n' "$message"
+            echo "UPDATE_MESSAGE_EOF"
           } >>"$GITHUB_OUTPUT"
 
       - name: Validate update
@@ -224,30 +299,9 @@ jobs:
           committer: "Aaron's Agent <155336205+3ayonara@users.noreply.github.com>"
           branch: automation/update-sources
           delete-branch: true
-          commit-message: |
-            build(deps): refresh flake lock and package source pins
-
-            Update the flake lock and package versions and hashes after each candidate builds successfully.
-            Regenerate the README package index from the validated metadata.
-
-            Co-authored-by: Aaron <85681241+27Aaron@users.noreply.github.com>
-          title: "build(deps): refresh flake lock and package source pins"
-          body: |
-            ## Summary
-
-            - update the flake lock
-            - update package versions and source hashes
-            - regenerate the README package index
-            - build every changed package candidate before publishing
-
-            ## Version updates
-
-            ${{ needs.update.outputs.summary }}
-
-            ## Automation
-
-            Created by the scheduled dependency updater. Merges automatically
-            once every required check passes and no updater failed.
+          commit-message: ${{ needs.update.outputs.message }}
+          title: ${{ needs.update.outputs.title }}
+          body: ${{ needs.update.outputs.body }}
           assignees: 27Aaron
           labels: |
             automation
@@ -305,4 +359,12 @@ jobs:
             exit 1
           fi
 
-          gh pr merge --squash --delete-branch "$pr_branch"
+          # The branch commit has no pull request number yet. The squash onto
+          # main is the merge, so the number goes on that subject.
+          number=$(gh pr view "$pr_branch" --json number --jq .number)
+          title=$(gh pr view "$pr_branch" --json title --jq .title)
+          body=$(gh pr view "$pr_branch" --json body --jq .body)
+          if [[ $title != *" (#${number})" ]]; then
+            title="${title} (#${number})"
+          fi
+          gh pr merge --squash --subject "$title" --body "$body" --delete-branch "$pr_branch"
