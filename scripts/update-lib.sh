@@ -84,3 +84,60 @@ write_json_data() {
     return "$status"
   fi
 }
+
+# Dotted numeric versions only: 1.2.10 compares greater than 1.2.9. Pre-release
+# versions need their own comparison; dsh-desktop keeps one.
+version_greater() {
+  local left=$1
+  local right=$2
+
+  jq --exit-status --null-input \
+    --arg left "$left" \
+    --arg right "$right" '
+      def parts: split(".") | map(tonumber);
+      ($left | parts) > ($right | parts)
+    ' >/dev/null
+}
+
+# Stop a run that would replace the pinned version with an older one. Equal
+# versions are not a downgrade; callers skip those before asking.
+require_newer_version() {
+  local name=$1
+  local current=$2
+  local latest=$3
+
+  if version_greater "$latest" "$current"; then
+    return 0
+  fi
+
+  echo "Refusing to downgrade $name from $current to $latest" >&2
+  return 1
+}
+
+# The hash Nix reports after a build that was given dummy_sha256. The mismatch
+# is printed as "specified: <dummy>" followed later by "got: <real>", and the
+# first such pair is the one this build was asked to discover. Later mismatches
+# belong to dependencies and must not be picked up.
+hash_from_build_log() {
+  local build_log=$1
+  local what=$2
+  local got
+
+  if ! rg --fixed-strings --quiet "specified: $dummy_sha256" "$build_log"; then
+    echo "The candidate build failed before checking the $what:" >&2
+    tail -n 120 "$build_log" >&2
+    return 1
+  fi
+
+  got=$(
+    sed -n "/specified: $dummy_sha256/,/got:/ { s/^.*got:[[:space:]]*//p; }" "$build_log" \
+      | head -n 1
+  )
+  if [[ ! $got =~ ^sha256-[A-Za-z0-9+/]{43}=$ ]]; then
+    echo "Could not extract the $what from the failed build:" >&2
+    tail -n 120 "$build_log" >&2
+    return 1
+  fi
+
+  printf '%s\n' "$got"
+}

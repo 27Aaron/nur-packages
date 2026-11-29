@@ -30,15 +30,7 @@ if [[ $current_version == "$latest_version" ]]; then
   exit 0
 fi
 
-if ! jq --exit-status --null-input \
-  --arg current "$current_version" \
-  --arg latest "$latest_version" '
-    def parts: split(".") | map(tonumber);
-    ($latest | parts) > ($current | parts)
-  ' >/dev/null; then
-  echo "Refusing to downgrade kotonoha from $current_version to $latest_version" >&2
-  exit 1
-fi
+require_newer_version kotonoha "$current_version" "$latest_version"
 
 echo "Updating kotonoha from $current_version to $latest_version"
 source_url="https://github.com/locez/kotonoha/archive/refs/tags/v${latest_version}.tar.gz"
