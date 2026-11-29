@@ -5,7 +5,10 @@ pkgs.writeShellApplication {
     bash
     coreutils
     curl
+    diffutils
+    gawk
     gitMinimal
+    gnugrep
     gnused
     jq
     nix
