@@ -122,9 +122,18 @@ nix eval --impure --json --expr '
         result
       else
         mergeAll (mergeMetadata result (builtins.head metadataSets)) (builtins.tail metadataSets);
-    canonical = mergeAll { } (
+    merged = mergeAll { } (
       builtins.map (system: metadataFor repository.packages.${system}) systems
     );
+    # Systems the package is actually exposed on. meta.platforms is wider:
+    # cloudflared lists every Unix system, while this repository only builds three.
+    canonical = builtins.mapAttrs (
+      name: value:
+      value
+      // {
+        platforms = builtins.filter (system: repository.packages.${system} ? ${name}) systems;
+      }
+    ) merged;
   in
   if systems == [ ] then
     throw "The flake exposes no package systems"
@@ -133,7 +142,6 @@ nix eval --impure --json --expr '
 ' >"$metadata_file"
 
 : >"$rows_file"
-package_count=0
 while IFS= read -r -d '' package_file; do
   package_directory=${package_file%/package.nix}
   package_name=${package_directory##*/}
@@ -147,6 +155,13 @@ while IFS= read -r -d '' package_file; do
         | gsub("[\\r\\n\\t]+"; " ")
         | gsub("\\|"; "\\\\|");
 
+      def platform_label:
+        if . == ["aarch64-darwin", "aarch64-linux", "x86_64-linux"] then "Darwin, Linux"
+        elif . == ["aarch64-linux", "x86_64-linux"] then "Linux"
+        elif . == ["aarch64-darwin"] then "Darwin"
+        else map(markdown_text) | join(", ")
+        end;
+
       .[$name] as $package
       | if $package == null then
           error("Package output is missing: " + $name)
@@ -156,33 +171,32 @@ while IFS= read -r -d '' package_file; do
           error("Package description is missing: " + $name)
         elif ($package.homepage // "") == "" then
           error("Package homepage is missing: " + $name)
+        elif ($package.platforms | type) != "array" or ($package.platforms | length) == 0 then
+          error("Package platforms are missing: " + $name)
         else
           {
             name: "[" + ($name | markdown_text) + "](" + $package.homepage + ")",
             path: "[`" + ($name | markdown_text) + "`](./" + $path + ")",
+            platforms: ($package.platforms | platform_label),
             version: ($package.version | markdown_text),
             description: ($package.description | markdown_text)
           }
         end
     ' "$metadata_file" >>"$rows_file"
-
-  ((package_count += 1))
 done <"$package_files"
 
 {
-  printf '\n<details>\n'
-  printf '<summary>Package set: (Uncategorized) (%d packages)</summary>\n\n' "$package_count"
+  printf '\n'
   jq --slurp --raw-output '
     def render_row($cells):
       "| " + ($cells | join(" | ")) + " |";
 
     . as $packages
-    | ["Name", "Path", "Version", "Description"] as $headers
+    | ["Name", "Path", "Platforms", "Version", "Description"] as $headers
     | render_row($headers),
       render_row($headers | map("---")),
-      ($packages[] | render_row([.name, .path, .version, .description]))
+      ($packages[] | render_row([.name, .path, .platforms, .version, .description]))
   ' "$rows_file"
-  printf '\n</details>\n'
 } >"$section_file"
 
 inside_section=false
