@@ -1,4 +1,4 @@
-name: Update flake lock and package sources
+name: Dependencies
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   update:
-    name: Update and validate
+    name: Update
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -181,7 +181,7 @@ jobs:
           echo "patch=$(base64 --wrap=0 "$RUNNER_TEMP/source-updates.patch")" >>"$GITHUB_OUTPUT"
 
   report-failures:
-    name: Report failed updaters
+    name: Report
     needs: update
     if: always() && needs.update.outputs.failed == 'true'
     runs-on: ubuntu-24.04
@@ -197,7 +197,7 @@ jobs:
           exit 1
 
   publish:
-    name: Publish dependency update pull request
+    name: Pull request
     needs: update
     if: needs.update.outputs.changed == 'true'
     runs-on: ubuntu-24.04
@@ -256,7 +256,7 @@ jobs:
             source-update
 
   merge:
-    name: Auto-merge after checks pass
+    name: Merge
     needs: [update, publish]
     if: needs.update.outputs.changed == 'true' && needs.update.outputs.failed != 'true'
     runs-on: ubuntu-24.04

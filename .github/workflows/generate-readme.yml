@@ -1,4 +1,4 @@
-name: Generate README package index
+name: README
 
 on:
   pull_request:
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   generate:
-    name: Generate package table
+    name: Generate
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

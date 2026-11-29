@@ -1,4 +1,4 @@
-name: Pull request metadata
+name: Pull requests
 
 on:
   pull_request_target:
@@ -16,7 +16,7 @@ permissions: {}
 
 jobs:
   metadata:
-    name: Assign and label
+    name: Metadata
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
