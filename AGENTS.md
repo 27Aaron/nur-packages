@@ -72,6 +72,10 @@ do not make a mechanical `prev` to `final` replacement.
   `cachePaths` also includes package-provided fixed-output paths that must be
   retained independently from runtime closures.
   Do not apply the cache policy to local flake checks without a concrete need.
+- GitHub Actions pulls from and pushes to the public Cachix cache `aaron`
+  with `CACHIX_AUTH_TOKEN`. Signing stays managed by Cachix; do not add a signing
+  key. Fork pull requests only pull. The cache receives `x86_64-linux` builds
+  only, because that is the CI runner.
 - `apps`, the formatter, packages, and checks must remain available for every
   supported system.
 - Pull-request labels and workflow-facing metadata are written in English.

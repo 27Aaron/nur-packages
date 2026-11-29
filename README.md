@@ -14,6 +14,10 @@
 
 Supported systems are `aarch64-darwin`, `aarch64-linux`, and `x86_64-linux`.
 
+`x86_64-linux` builds from CI are published to the public cache [`aaron`](https://aaron.cachix.org). The flake's `nixConfig` points Nix at this cache; accept that configuration when prompted. The same cache can be added system-wide with `cachix use aaron`.
+
+Darwin and `aarch64-linux` outputs are not built in CI and are absent from this cache.
+
 ## Packages
 
 <!--START_SECTION:packages-->
