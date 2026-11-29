@@ -76,6 +76,9 @@ do not make a mechanical `prev` to `final` replacement.
   with `CACHIX_AUTH_TOKEN`. Signing stays managed by Cachix; do not add a signing
   key. Fork pull requests only pull. The cache receives `x86_64-linux` builds
   only, because that is the CI runner.
+- CI calls `scripts/check.sh --current-system` and therefore only evaluates and
+  builds `x86_64-linux`. Do not add `aarch64-linux` or `aarch64-darwin` runners.
+  A local `./scripts/check.sh` still evaluates every supported system.
 - `apps`, the formatter, packages, and checks must remain available for every
   supported system.
 - Pull-request labels and workflow-facing metadata are written in English.
@@ -154,7 +157,12 @@ validation is needed.
 
 On an Apple Silicon host, the normal flake check builds the Darwin checks. The
 all-systems no-build command only evaluates and instantiates the Linux outputs;
-do not report that as an actual `aarch64-linux` or `x86_64-linux` build.
+do not report that as an actual `aarch64-linux` or `x86_64-linux` build. CI does
+not run that all-systems pass.
+
+The classic NUR selectors in `ci.nix` are instantiated together, once, by
+counting `buildOutputs`, `cacheOutputs`, and `cachePaths`. Do not split them
+back into three evaluations, and do not print the derivation lists.
 
 When changing `support/discover.nix`, add or run focused fixtures for regular
 files, `name/default.nix` directories, both symlink shapes, broken file symlinks,
