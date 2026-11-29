@@ -8,8 +8,8 @@ on:
         required: false
         default: ""
   schedule:
-    # Nominally 04:13 and 16:13 Asia/Shanghai; GitHub may delay scheduled runs.
-    - cron: "13 8,20 * * *"
+    # Nominally 03:45 Asia/Taipei; GitHub may delay scheduled runs.
+    - cron: "45 19 * * *"
 
 concurrency:
   group: update-dependencies
