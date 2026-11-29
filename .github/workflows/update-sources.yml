@@ -163,10 +163,10 @@ jobs:
 
       - name: Validate update
         if: steps.detect.outputs.changed == 'true'
-        # Full local suite minus the build pass: the updaters already built
+        # Current system only, and no build pass: the updaters already built
         # every changed candidate, and an unrelated package should not be
         # rebuilt from scratch just to publish a version bump.
-        run: ./scripts/check.sh --no-build
+        run: ./scripts/check.sh --no-build --current-system
 
       - name: Serialize validated patch
         id: serialize

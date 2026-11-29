@@ -38,9 +38,10 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 
-      # The same suite scripts/check.sh runs locally: formatting, evaluation
-      # on every supported system, a real build of all checks and packages,
+      # Same suite as a local ./scripts/check.sh --current-system: formatting,
+      # evaluation and a real build of the x86_64-linux checks and packages,
       # the generated README table, updater coverage, shell syntax, the
-      # classic NUR selectors, and whitespace checks.
+      # classic NUR selectors, and whitespace checks. aarch64-linux and
+      # aarch64-darwin are not instantiated here.
       - name: Validate
-        run: ./scripts/check.sh
+        run: ./scripts/check.sh --current-system

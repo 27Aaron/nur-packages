@@ -1,34 +1,39 @@
 #!/usr/bin/env bash
 
 # Single entry point for the complete local validation suite. CI runs this
-# same script, so local and remote checks can never drift apart.
+# same script with --current-system: the runner only evaluates and builds
+# x86_64-linux. A local run still evaluates every supported system.
 #
 # --no-build skips the real `nix flake check` build pass and keeps the rest,
 # for callers that have already built the affected packages.
+# --current-system limits flake checks to the host system. GitHub Actions
+# passes it so aarch64-linux and aarch64-darwin are not instantiated in CI.
 
 set -o errexit
 set -o nounset
 set -o pipefail
 
 usage() {
-  echo "Usage: $0 [--no-build]" >&2
+  echo "Usage: $0 [--no-build] [--current-system]" >&2
 }
 
 build_mode=true
-case $# in
-  0) ;;
-  1)
-    if [[ $1 != "--no-build" ]]; then
+all_systems=true
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --no-build)
+      build_mode=false
+      ;;
+    --current-system)
+      all_systems=false
+      ;;
+    *)
       usage
       exit 2
-    fi
-    build_mode=false
-    ;;
-  *)
-    usage
-    exit 2
-    ;;
-esac
+      ;;
+  esac
+  shift
+done
 
 repository_root=$(git rev-parse --show-toplevel)
 cd "$repository_root"
@@ -99,7 +104,11 @@ check_updaters() {
 }
 
 nix fmt -- --ci
-nix flake check "$flake_ref" --no-build --all-systems --no-write-lock-file
+if [[ $all_systems == true ]]; then
+  nix flake check "$flake_ref" --no-build --all-systems --no-write-lock-file
+elif [[ $build_mode == false ]]; then
+  nix flake check "$flake_ref" --no-build --no-write-lock-file
+fi
 nix run "$flake_ref#update-readme" -- --check
 
 if [[ $build_mode == true ]]; then
@@ -114,9 +123,32 @@ nixpkgs_path=$(
   nix eval --raw --impure \
     --expr '(builtins.getFlake ("path:" + toString ./.)).inputs.nixpkgs.outPath'
 )
-NIX_PATH="nixpkgs=$nixpkgs_path" nix-instantiate --eval -A buildOutputs ci.nix >/dev/null
-NIX_PATH="nixpkgs=$nixpkgs_path" nix-instantiate --eval -A cacheOutputs ci.nix >/dev/null
-NIX_PATH="nixpkgs=$nixpkgs_path" nix-instantiate --eval -A cachePaths ci.nix >/dev/null
+# One import of ci.nix. Walk each list and touch drvPath so the selectors
+# are instantiated, but print only the counts. Printing the derivations
+# themselves can crash Lix.
+NIX_PATH="nixpkgs=$nixpkgs_path" nix-instantiate --eval --expr '
+  let
+    ci = import ./ci.nix { };
+    count = items:
+      if items == [ ] then
+        0
+      else
+        let
+          head = builtins.head items;
+          forced =
+            if builtins.isAttrs head && head.type or null == "derivation" then
+              head.drvPath
+            else
+              head;
+        in
+        builtins.seq forced (1 + count (builtins.tail items));
+  in
+  {
+    buildOutputs = count ci.buildOutputs;
+    cacheOutputs = count ci.cacheOutputs;
+    cachePaths = count ci.cachePaths;
+  }
+' >/dev/null
 
 git diff --check
 git diff --cached --check
