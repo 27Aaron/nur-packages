@@ -25,16 +25,75 @@ The flake already points Nix at the cache through `nixConfig`. Accept that confi
 
 ## Packages
 
+```nix
+{
+  inputs.nur-packages.url = "github:27Aaron/nur-packages";
+
+  # In a NixOS or nix-darwin module:
+  environment.systemPackages = with inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}; [
+    cloudflared
+  ];
+}
+```
+
 <!--START_SECTION:packages-->
 
-| Name | Path | Platforms | Version | Description |
-| --- | --- | --- | --- | --- |
-| [bilihud](https://github.com/locez/bilihud) | [`bilihud`](./pkgs/by-name/bi/bilihud) | Darwin, Linux | 0.7.2 | Bilibili live-stream danmaku overlay for fullscreen games |
-| [cloudflared](https://github.com/cloudflare/cloudflared) | [`cloudflared`](./pkgs/by-name/cl/cloudflared) | Darwin, Linux | 2026.11.2 | Client for Cloudflare Tunnel, Access, and DNS over HTTPS |
-| [dsh-desktop](https://github.com/deepseek-ai/deepseek-harness) | [`dsh-desktop`](./pkgs/by-name/ds/dsh-desktop) | Linux | 0.2.3-alpha.3 | Electron desktop shell for DeepSeek Harness |
-| [geolite2](https://github.com/P3TERX/GeoLite.mmdb) | [`geolite2`](./pkgs/by-name/ge/geolite2) | Darwin, Linux | 2026.11.28 | MaxMind GeoLite2 ASN, City, and Country databases |
-| [kotonoha](https://github.com/locez/kotonoha) | [`kotonoha`](./pkgs/by-name/ko/kotonoha) | Linux | 0.3.2 | Linux desktop lyrics overlay for MPRIS players |
-| [weread-kit](https://github.com/27Aaron/WeRead-Kit) | [`weread-kit`](./pkgs/by-name/we/weread-kit) | Darwin, Linux | 0.5.4 | WeRead account management and reading challenge automation |
+<details>
+<summary><strong><a href="https://github.com/locez/bilihud">bilihud</a></strong> - Bilibili live-stream danmaku overlay for fullscreen games</summary>
+
+- **License**: MIT
+- **Homepage**: https://github.com/locez/bilihud
+- **Usage**: `nix run github:27Aaron/nur-packages#bilihud`
+- **Nix**: [package.nix](./pkgs/by-name/bi/bilihud/package.nix)
+
+</details>
+<details>
+<summary><strong><a href="https://github.com/cloudflare/cloudflared">cloudflared</a></strong> - Client for Cloudflare Tunnel, Access, and DNS over HTTPS</summary>
+
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/cloudflare/cloudflared
+- **Usage**: `nix run github:27Aaron/nur-packages#cloudflared`
+- **Nix**: [package.nix](./pkgs/by-name/cl/cloudflared/package.nix)
+
+</details>
+<details>
+<summary><strong><a href="https://github.com/deepseek-ai/deepseek-harness">dsh-desktop</a></strong> - Electron desktop shell for DeepSeek Harness</summary>
+
+- **License**: MIT
+- **Homepage**: https://github.com/deepseek-ai/deepseek-harness
+- **Usage**: `nix run github:27Aaron/nur-packages#dsh-desktop`
+- **Documentation**: [README.md](./pkgs/by-name/ds/dsh-desktop/README.md)
+- **Platforms**: Linux
+- **Nix**: [package.nix](./pkgs/by-name/ds/dsh-desktop/package.nix)
+
+</details>
+<details>
+<summary><strong><a href="https://github.com/P3TERX/GeoLite.mmdb">geolite2</a></strong> - MaxMind GeoLite2 ASN, City, and Country databases</summary>
+
+- **License**: CC-BY-SA-4.0
+- **Homepage**: https://github.com/P3TERX/GeoLite.mmdb
+- **Nix**: [package.nix](./pkgs/by-name/ge/geolite2/package.nix)
+
+</details>
+<details>
+<summary><strong><a href="https://github.com/locez/kotonoha">kotonoha</a></strong> - Linux desktop lyrics overlay for MPRIS players</summary>
+
+- **License**: LGPL-2.1-or-later, MIT
+- **Homepage**: https://github.com/locez/kotonoha
+- **Usage**: `nix run github:27Aaron/nur-packages#kotonoha`
+- **Platforms**: Linux
+- **Nix**: [package.nix](./pkgs/by-name/ko/kotonoha/package.nix)
+
+</details>
+<details>
+<summary><strong><a href="https://github.com/27Aaron/WeRead-Kit">weread-kit</a></strong> - WeRead account management and reading challenge automation</summary>
+
+- **License**: MIT
+- **Homepage**: https://github.com/27Aaron/WeRead-Kit
+- **Usage**: `nix run github:27Aaron/nur-packages#weread-kit`
+- **Nix**: [package.nix](./pkgs/by-name/we/weread-kit/package.nix)
+
+</details>
 <!--END_SECTION:packages-->
 
 ## Thanks
