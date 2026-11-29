@@ -55,7 +55,9 @@ jobs:
           head_ref=$(jq --exit-status --raw-output '.headRefName' <<<"$pull_request")
           head_sha=$(jq --exit-status --raw-output '.headRefOid' <<<"$pull_request")
           state=$(jq --exit-status --raw-output '.state' <<<"$pull_request")
-          draft=$(jq --exit-status --raw-output '.isDraft' <<<"$pull_request")
+          # isDraft is a boolean. jq --exit-status treats false as failure and
+          # aborts this script under errexit before a pull request can be merged.
+          draft=$(jq --raw-output '.isDraft' <<<"$pull_request")
 
           if [[ $state != "OPEN" || $draft != "false" ]]; then
             echo "Pull request #$PR_NUMBER is $state (draft: $draft); nothing to merge"
