@@ -32,7 +32,7 @@ jobs:
       # Public cache. Fork pull requests have no token and only pull.
       # Signing is managed by Cachix, so there is no signing key.
       - name: Set up Cachix
-        uses: cachix/cachix-action@v17
+        uses: cachix/cachix-action@v18
         with:
           name: aaron
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}

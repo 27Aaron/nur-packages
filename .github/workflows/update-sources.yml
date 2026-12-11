@@ -46,7 +46,7 @@ jobs:
 
       # Push the candidate builds so the pull request's CI can substitute them.
       - name: Set up Cachix
-        uses: cachix/cachix-action@v17
+        uses: cachix/cachix-action@v18
         with:
           name: aaron
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
