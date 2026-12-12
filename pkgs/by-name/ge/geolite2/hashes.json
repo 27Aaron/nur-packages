@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.07",
+  "version": "2026.12.10",
   "hashes": {
-    "asn": "sha256-575ywXxwk047P6j9DWovRjriZLW6qqZ84YCBzOimRGs=",
-    "city": "sha256-G6V6pe+n9rEMg4NZk4j06iSIpTBqfp2YVJ2L8sC+3mw=",
-    "country": "sha256-0D1ZmDjw88bhDweEiCpjyZCwt49X9dH7r7Qh9akpCOw="
+    "asn": "sha256-6M7eWR0WDIhkaiVdt/JdqQiLvJ/PijMBQl43XaB/Ris=",
+    "city": "sha256-T36rWBQIQ1qDMU6yZWAvcAym+igWYMu+Boyi4VJir+s=",
+    "country": "sha256-HWjQQGZJM9IoL6ms7NuXKojh65u4iUQEPxSp2LOVH1k="
   }
 }
