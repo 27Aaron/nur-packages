@@ -1,5 +1,8 @@
 {
-  "version": "0.6.0",
-  "hash": "sha256-/qQA9xy+7DFPabnC3NinwvM8pYSH21lVWbvOeYCUL/E=",
-  "vendorHash": "sha256-2BJjkoQF6y4pvIfIU8WG+wfhs9rY7TRiouDpgKj241k="
+  "version": "0.6.1",
+  "hashes": {
+    "aarch64-darwin": "sha256-DnNczYXC7/xkYcKTYCvEEXdMgYY6LVibVa7IYEUtl60=",
+    "aarch64-linux": "sha256-8Vbzwcv69fuxSvEx8YzGntFkAo69ot8D17rMqY6te4c=",
+    "x86_64-linux": "sha256-ZVdZ3deYa2wz2s08NXTyJpb9v8x62q7VFgZnm+ai+qY="
+  }
 }
