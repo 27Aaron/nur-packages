@@ -20,7 +20,7 @@
 | Package | Version | Description | License |
 | --- | --- | --- | --- |
 | [**bilihud**](./pkgs/by-name/bi/bilihud/package.nix) | [`0.7.2`](https://github.com/locez/bilihud/releases/tag/v0.7.2) | Bilibili live-stream danmaku overlay for fullscreen games | MIT |
-| [**cloudflared**](./pkgs/by-name/cl/cloudflared/package.nix) | [`2026.12.1`](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.1) | Client for Cloudflare Tunnel, Access, and DNS over HTTPS | Apache-2.0 |
+| [**cloudflared**](./pkgs/by-name/cl/cloudflared/package.nix) | [`2026.12.2`](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) | Client for Cloudflare Tunnel, Access, and DNS over HTTPS | Apache-2.0 |
 | [**geolite2**](./pkgs/by-name/ge/geolite2/package.nix) | [`2026.12.16`](https://github.com/P3TERX/GeoLite.mmdb/releases/tag/2026.12.16) | MaxMind GeoLite2 ASN, City, and Country databases | CC-BY-SA-4.0 |
 | [**kotonoha**](./pkgs/by-name/ko/kotonoha/package.nix) | [`0.4.1`](https://github.com/locez/kotonoha/releases/tag/v0.4.1) | Linux desktop lyrics overlay for MPRIS players | LGPL-2.1-or-later, MIT |
 | [**merry**](./pkgs/by-name/me/merry/package.nix) | [`0.1.6`](https://github.com/locez/merry/releases/tag/v0.1.6) | Lightweight terminal coding agent powered by a unified Rust runtime | MIT, Apache-2.0 |
