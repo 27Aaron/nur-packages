@@ -178,6 +178,30 @@ hex_table_to_sri_json() {
         | from_entries'
 }
 
+github_release_sri_hashes() {
+  local release=$1
+  shift
+
+  jq --exit-status --null-input --raw-output \
+    --argjson release "$release" '
+      ($release.assets | map({key: .name, value: .digest}) | from_entries) as $digests
+      | $ARGS.positional[]
+      | split(":")
+      | {system: .[0], asset: .[1]}
+      | . as $item
+      | if $digests | has($item.asset) then .
+        else error("the release API lists no digest for \($item.asset)")
+        end
+      | ($digests[$item.asset] // "") as $digest
+      | if ($digest | test("^sha256:[0-9a-f]{64}$")) then .
+        else error("the release API has a malformed digest for \($item.asset)")
+        end
+      | "\($item.system)\t\($digest | sub("^sha256:"; ""))"
+    ' \
+    --args "$@" \
+    | hex_table_to_sri_json
+}
+
 finish_update() {
   local version_data=$1
   local latest_version=$2

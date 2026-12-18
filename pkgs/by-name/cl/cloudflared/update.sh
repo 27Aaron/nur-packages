@@ -9,23 +9,20 @@ repository_root=$(git -C "$script_directory" rev-parse --show-toplevel)
 # shellcheck source=../../../../scripts/update-lib.sh
 source "$repository_root/scripts/update-lib.sh"
 
+readonly assets=(
+  "aarch64-darwin:cloudflared-darwin-arm64.tgz"
+  "aarch64-linux:cloudflared-linux-arm64"
+  "x86_64-linux:cloudflared-linux-amd64"
+)
+
 release=$(github_latest_release "cloudflare/cloudflared")
 latest_version=$(release_version "$release" '^(?<version>[0-9]+\.[0-9]+\.[0-9]+)$')
 prepare_version_update "$latest_version"
 
-source_url="https://github.com/cloudflare/cloudflared/archive/refs/tags/${latest_version}.tar.gz"
-source_hash=$(prefetch_hash "$source_url" unpack)
+hashes=$(github_release_sri_hashes "$release" "${assets[@]}")
 
-candidate_data=$(jq --null-input \
+version_data=$(jq --exit-status --null-input \
   --arg version "$latest_version" \
-  --arg hash "$source_hash" \
-  --arg vendorHash "$dummy_sha256" \
-  '{ version: $version, hash: $hash, vendorHash: $vendorHash }')
-vendor_hash=$(discover_build_hash "$candidate_data" "vendorHash")
-
-version_data=$(jq --null-input \
-  --arg version "$latest_version" \
-  --arg hash "$source_hash" \
-  --arg vendorHash "$vendor_hash" \
-  '{ version: $version, hash: $hash, vendorHash: $vendorHash }')
+  --argjson hashes "$hashes" \
+  '{ version: $version, hashes: $hashes }')
 finish_update "$version_data" "$latest_version"

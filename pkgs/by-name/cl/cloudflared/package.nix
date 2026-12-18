@@ -1,40 +1,50 @@
 {
-  buildGo127Module,
-  fetchFromGitHub,
+  fetchurl,
   lib,
+  stdenvNoCC,
   versionData ? builtins.fromJSON (builtins.readFile ./hashes.json),
 }:
 
-buildGo127Module (finalAttrs: {
+let
+  inherit (stdenvNoCC.hostPlatform) isDarwin system;
+
+  assets = {
+    aarch64-darwin = "cloudflared-darwin-arm64.tgz";
+    aarch64-linux = "cloudflared-linux-arm64";
+    x86_64-linux = "cloudflared-linux-amd64";
+  };
+
+  asset = assets.${system} or (throw "cloudflared has no release asset for ${system}");
+in
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "cloudflared";
   inherit (versionData) version;
 
-  src = fetchFromGitHub {
-    owner = "cloudflare";
-    repo = "cloudflared";
-    tag = finalAttrs.version;
-    inherit (versionData) hash;
+  src = fetchurl {
+    url = "https://github.com/cloudflare/cloudflared/releases/download/${finalAttrs.version}/${asset}";
+    hash =
+      versionData.hashes.${system}
+        or (throw "cloudflared has no recorded hash for ${system}; run its updater");
   };
 
-  vendorHash = versionData.vendorHash;
+  dontUnpack = !isDarwin;
+  sourceRoot = ".";
+  dontStrip = true;
 
-  ldflags = [
-    "-s"
-    "-w"
-    "-X main.Version=${finalAttrs.version}"
-    "-X github.com/cloudflare/cloudflared/cmd/cloudflared/updater.BuiltForPackageManager=nixpkgs"
-  ];
+  installPhase = ''
+    runHook preInstall
 
-  # Upstream tests need raw ICMP sockets. Check the version and the package-manager
-  # update lock instead.
-  doCheck = false;
+    install -Dm0755 ${if isDarwin then "cloudflared" else ''"$src"''} "$out/bin/cloudflared"
+
+    runHook postInstall
+  '';
 
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
 
-    "$out/bin/cloudflared" version | grep -F "${finalAttrs.version}"
-    "$out/bin/cloudflared" update 2>&1 | grep -F "cloudflared was installed by nixpkgs"
+    "$out/bin/cloudflared" version | grep -F "cloudflared version ${finalAttrs.version}"
+    "$out/bin/cloudflared" --help >/dev/null
 
     runHook postInstallCheck
   '';
@@ -45,6 +55,7 @@ buildGo127Module (finalAttrs: {
     changelog = "https://github.com/cloudflare/cloudflared/releases/tag/${finalAttrs.version}";
     license = lib.licenses.asl20;
     mainProgram = "cloudflared";
-    platforms = lib.platforms.unix;
+    platforms = builtins.attrNames assets;
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 })
