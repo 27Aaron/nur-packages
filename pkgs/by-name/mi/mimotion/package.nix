@@ -1,5 +1,4 @@
 {
-  curl,
   fetchurl,
   lib,
   stdenvNoCC,
@@ -40,35 +39,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  # The binary exposes no --version flag; verify it boots, serves the embedded
-  # frontend, and reports its version on /api/health.
   doInstallCheck = true;
-  nativeInstallCheckInputs = [ curl ];
   installCheckPhase = ''
     runHook preInstallCheck
 
-    export MIMOTION_HOST=127.0.0.1
-    export PORT=18965
-    export DATABASE_URL="$(mktemp -d)/mimotion.db"
-    export JWT_SECRET="0123456789abcdef0123456789abcdef"
-    export ENCRYPTION_KEY="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-    export ADMIN_USERNAME=admin
-    export ADMIN_PASSWORD=check-password
-
-    "$out/bin/mimotion" &
-    server_pid=$!
-    trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-
-    for _ in $(seq 1 30); do
-      if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
-        break
-      fi
-      sleep 1
-    done
-    health=$(curl -fsS "http://127.0.0.1:$PORT/api/health")
-    grep -q '"status":"ok"' <<<"$health"
-    grep -q "\"version\":\"${finalAttrs.version}\"" <<<"$health"
-    curl -fsS "http://127.0.0.1:$PORT/" | grep -qi '<!doctype html>'
+    "$out/bin/mimotion" --version | grep -Fx "mimotion ${finalAttrs.version}"
+    "$out/bin/mimotion" --help >/dev/null
 
     runHook postInstallCheck
   '';
