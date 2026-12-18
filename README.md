@@ -75,6 +75,15 @@ The flake already points Nix at the cache through `nixConfig`. Accept that confi
 
 </details>
 <details>
+<summary><strong><a href="https://github.com/27Aaron/Mimotion">mimotion</a></strong> - Self-hosted Xiaomi/Zepp auto step counter service</summary>
+
+- **License**: GPL-3.0-only
+- **Homepage**: https://github.com/27Aaron/Mimotion
+- **Usage**: `nix run github:27Aaron/nur-packages#mimotion`
+- **Nix**: [package.nix](./pkgs/by-name/mi/mimotion/package.nix)
+
+</details>
+<details>
 <summary><strong><a href="https://github.com/27Aaron/PeraPera">perapera</a></strong> - Self-hosted reading management platform</summary>
 
 - **License**: GPL-3.0-only
