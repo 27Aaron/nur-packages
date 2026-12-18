@@ -17,7 +17,6 @@ python3Packages.buildPythonApplication (finalAttrs: {
   pname = "kotonoha";
   inherit (versionData) version;
   pyproject = true;
-  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "locez";
@@ -54,7 +53,6 @@ python3Packages.buildPythonApplication (finalAttrs: {
     qasync
   ];
 
-  # scikit-build-core owns the CMake configure/build lifecycle for the wheel.
   dontUseCmakeConfigure = true;
   cmakeFlags = [
     (lib.cmakeFeature "KOTONOHA_INSTALL_DIR" "kotonoha")
@@ -72,8 +70,6 @@ python3Packages.buildPythonApplication (finalAttrs: {
       "$out/share/man/man1/kotonoha.1"
   '';
 
-  # Pass Qt's wrapper arguments to Python's generated launcher directly.
-  # This avoids wrapping the same script a second time.
   dontWrapQtApps = true;
   preFixup = ''
     makeWrapperArgs+=("''${qtWrapperArgs[@]}")

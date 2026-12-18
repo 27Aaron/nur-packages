@@ -43,6 +43,7 @@
           packageChecks = self.packages.${system};
           repositoryChecks = import ./checks {
             pkgs = pkgsFor.${system};
+            apps = self.apps.${system};
             repositoryRoot = repositorySource;
           };
           collisions = builtins.attrNames (builtins.intersectAttrs packageChecks repositoryChecks);
@@ -69,7 +70,7 @@
         ) self.legacyPackages.${system}
       );
       checks = forAllSystems checksFor;
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-tree);
+      formatter = forAllSystems (system: pkgsFor.${system}.nixfmt-tree);
       apps = forAllSystems (
         system:
         import ./apps {

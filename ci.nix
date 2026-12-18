@@ -1,13 +1,3 @@
-# This file provides all the buildable and cacheable packages and
-# package outputs in your package set. These are what gets built by CI,
-# so if you correctly mark packages as
-#
-# - broken (using `meta.broken`),
-# - unfree (using `meta.license.free`), and
-# - locally built (using `preferLocalBuild`)
-#
-# then your CI will be able to build and cache only those packages for
-# which this is possible.
 {
   pkgs ? import <nixpkgs> { },
 }:
@@ -19,10 +9,10 @@ let
     isAttrs
     map
     ;
+  inherit (lib) isDerivation;
   reservedNames = import ./support/reserved-names.nix;
   repository = builtins.removeAttrs (import ./default.nix { inherit pkgs; }) reservedNames;
 
-  isDerivation = package: isAttrs package && package.type or null == "derivation";
   isAvailable =
     package: !(package.meta.broken or false) && lib.meta.availableOn pkgs.stdenv.hostPlatform package;
   isFree =

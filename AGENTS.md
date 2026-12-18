@@ -81,22 +81,22 @@ do not make a mechanical `prev` to `final` replacement.
   A local `./scripts/check.sh` still evaluates every supported system.
 - `apps`, the formatter, packages, and checks must remain available for every
   supported system.
-- Pull-request labels and workflow-facing metadata are written in English.
-- The `pull_request_target` metadata workflow must never check out or execute
-  pull-request-controlled code; its write permissions are only for assignment
-  and labels.
+- Workflow-facing metadata is written in English.
 - Pull-request README generation is deliberately split across trust boundaries.
-  The `pull_request` workflow may evaluate pull-request code but stays read-only.
-  The `workflow_run` publisher must never execute pull-request code and may only
-  copy a validated `README.md` artifact into the current same-repository head.
+  `.github/workflows/ci.yml` may evaluate pull-request code and upload a
+  validated `README.md` artifact when stale, while staying read-only.
+  `.github/workflows/post-ci.yml` runs from the default branch on `workflow_run`,
+  must never execute pull-request code, and may only copy a validated
+  `README.md` artifact into the current same-repository head.
 - The README publisher requires `UPDATE_PR_TOKEN` and must not fall back to
   `GITHUB_TOKEN`: its commit needs to trigger the normal pull-request workflows.
-- `.github/workflows/auto-merge.yml` squash-merges a passing pull request when
-  its author is `27Aaron`, `3ayonara`, or `dependabot[bot]` and the head
-  repository is this one. It runs from the default branch on `workflow_run`,
-  must not check out pull-request code, and must use `UPDATE_PR_TOKEN` rather
-  than `GITHUB_TOKEN`. Leave `automation/update-sources` to the updater's own
-  merge job so a failed updater is not merged.
+- `.github/workflows/post-ci.yml` also squash-merges a passing pull request when
+  its author is `27Aaron`, `3ayonara`, or `dependabot[bot]` (`app/dependabot`)
+  and the head repository is this one. It runs from the default branch on
+  `workflow_run`, must not check out pull-request code, and must use
+  `UPDATE_PR_TOKEN` rather than `GITHUB_TOKEN`. Leave
+  `automation/update-sources` to the updater's own merge job so a failed updater
+  is not merged.
 
 ## Package Sources and Updates
 

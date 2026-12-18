@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
 
-# Single entry point for the complete local validation suite. CI runs this
-# same script with --current-system: the runner only evaluates and builds
-# x86_64-linux. A local run still evaluates every supported system.
-#
-# --no-build skips the real `nix flake check` build pass and keeps the rest,
-# for callers that have already built the affected packages.
-# --current-system limits flake checks to the host system. GitHub Actions
-# passes it so aarch64-linux and aarch64-darwin are not instantiated in CI.
-
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -40,37 +31,31 @@ cd "$repository_root"
 
 readonly flake_ref="path:${repository_root}"
 
-# A broken file symlink must be rejected by discovery, and the rejection must
-# come from the fixture path rather than an unrelated evaluation failure.
 check_eval_failures() {
   local error_log
+  local status=0
   error_log=$(mktemp)
 
   if nix-instantiate --eval checks/eval/discover-broken.nix >/dev/null 2>"$error_log"; then
     echo "Broken file symlink was accepted by discovery" >&2
-    rm -f "$error_log"
-    return 1
-  fi
-
-  if ! grep --extended-regexp --quiet 'broken/(broken|missing)\.nix' "$error_log" \
+    status=1
+  elif ! grep --extended-regexp --quiet 'broken/(broken|missing)\.nix' "$error_log" \
     || ! grep --extended-regexp --quiet 'No such file or directory|does not exist' "$error_log"; then
     echo "Discovery failed for an unexpected reason:" >&2
     tail -n 120 "$error_log" >&2
-    rm -f "$error_log"
-    return 1
+    status=1
   fi
 
   rm -f "$error_log"
+  return "$status"
 }
 
-# Every package with a hashes.json must ship an update.* script that is
-# executable on disk and in the Git index, so daily automation cannot
-# silently skip a package whose updater was forgotten.
 check_updaters() {
   local status=0
   local hashes_file
   local package_directory
   local package
+  local found_updater
   local update_script
   local git_mode
 
@@ -123,25 +108,21 @@ nixpkgs_path=$(
   nix eval --raw --impure \
     --expr '(builtins.getFlake ("path:" + toString ./.)).inputs.nixpkgs.outPath'
 )
-# One import of ci.nix. Walk each list and touch drvPath so the selectors
-# are instantiated, but print only the counts. Printing the derivations
-# themselves can crash Lix.
+# Print counts only: printing large derivation lists can crash Lix.
 NIX_PATH="nixpkgs=$nixpkgs_path" nix-instantiate --eval --expr '
   let
     ci = import ./ci.nix { };
-    count = items:
-      if items == [ ] then
-        0
-      else
-        let
-          head = builtins.head items;
-          forced =
-            if builtins.isAttrs head && head.type or null == "derivation" then
-              head.drvPath
-            else
-              head;
-        in
-        builtins.seq forced (1 + count (builtins.tail items));
+    count = builtins.foldl'\'' (
+      n: item:
+      let
+        forced =
+          if builtins.isAttrs item && item.type or null == "derivation" then
+            item.drvPath
+          else
+            item;
+      in
+      builtins.seq forced (n + 1)
+    ) 0;
   in
   {
     buildOutputs = count ci.buildOutputs;

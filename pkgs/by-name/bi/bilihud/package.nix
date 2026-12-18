@@ -36,7 +36,6 @@ python3Packages.buildPythonApplication (finalAttrs: {
   pname = "bilihud";
   inherit version;
   pyproject = true;
-  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "locez";
@@ -95,9 +94,8 @@ python3Packages.buildPythonApplication (finalAttrs: {
     "--config-setting=cmake.define.BILIHUD_LAYER_SHELL=${if isLinux then "ON" else "OFF"}"
   ];
 
-  # Let the Python application wrapper carry Qt's plugin and platform paths;
-  # expand qtWrapperArgs in a shell hook, because with __structuredAttrs the
-  # literal "\${qtWrapperArgs[@]}" in makeWrapperArgs is never re-expanded.
+  # Append qtWrapperArgs in preFixup: buildPythonApplication enables
+  # __structuredAttrs, which passes makeWrapperArgs verbatim without expansion.
   dontWrapQtApps = isLinux;
   makeWrapperArgs = lib.optionals isLinux [
     "--prefix"
@@ -149,8 +147,6 @@ python3Packages.buildPythonApplication (finalAttrs: {
 
     runHook postInstallCheck
   '';
-
-  strictDeps = true;
 
   meta = {
     description = "Bilibili live-stream danmaku overlay for fullscreen games";

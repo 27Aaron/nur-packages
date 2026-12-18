@@ -8,21 +8,22 @@ on:
         required: false
         default: ""
   schedule:
-    # Nominally 03:45 Asia/Taipei; GitHub may delay scheduled runs.
+    # 03:45 Asia/Taipei (UTC+8).
     - cron: "45 19 * * *"
 
 concurrency:
   group: update-dependencies
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   update:
     name: Update
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     outputs:
       changed: ${{ steps.detect.outputs.changed }}
       failed: ${{ steps.detect.outputs.failed }}
@@ -56,18 +57,21 @@ jobs:
 
       - name: Update package sources
         id: update_sources
-        # A single failing updater must not block updates for the remaining
-        # packages; failures are summarized in the pull request instead.
+        # Allow partial updates; detect and report-failures handle recorded failures.
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
           UPDATE_PACKAGES: ${{ github.event.inputs.packages || '' }}
           NUR_UPDATE_FAILURES_FILE: ${{ runner.temp }}/failed-updates
+        shell: bash
         run: |
+          set -o errexit
+          set -o nounset
+          set -o pipefail
+
           touch "$RUNNER_TEMP/failed-updates"
-          # The unquoted expansion splits the optional package list into arguments.
-          # shellcheck disable=SC2086
-          nix run path:.#update-sources -- $UPDATE_PACKAGES
+          read -r -a packages <<<"$UPDATE_PACKAGES"
+          nix run path:.#update-sources -- "${packages[@]+"${packages[@]}"}"
 
       - name: Detect and validate changed paths
         id: detect
@@ -84,8 +88,7 @@ jobs:
             exit 1
           fi
 
-          # A crash before any package is recorded still has to fail the run.
-          # Recorded package failures are copied as-is.
+          # Record a crash that exited before any package updater logged a failure.
           if [[ "${{ steps.update_sources.outcome }}" == "failure" && ! -s "$RUNNER_TEMP/failed-updates" ]]; then
             printf '%s\n' "update-sources" >>"$RUNNER_TEMP/failed-updates"
           fi
@@ -127,122 +130,11 @@ jobs:
       - name: Summarize version changes
         id: summarize
         if: steps.detect.outputs.changed == 'true'
-        shell: bash
-        run: |
-          set -o errexit
-          set -o nounset
-          set -o pipefail
-
-          # name<TAB>old<TAB>new, packages sorted by name. nixpkgs is appended below.
-          entries=$(mktemp)
-          while IFS= read -r changed_file; do
-            if [[ $changed_file =~ ^pkgs/by-name/[^/]+/[^/]+/hashes\.json$ ]]; then
-              package=$(basename "$(dirname "$changed_file")")
-              old_version=$(git show "HEAD:$changed_file" | jq --exit-status --raw-output .version)
-              new_version=$(jq --exit-status --raw-output .version "$changed_file")
-              printf '%s\t%s\t%s\n' "$package" "$old_version" "$new_version"
-            fi
-          done <"$RUNNER_TEMP/changed-files" | sort >"$entries"
-
-          changelogs='{}'
-          if [[ -s $entries ]]; then
-            NUR_PACKAGES=$(cut -f1 "$entries" | jq --raw-input --slurp --compact-output 'split("\n") | map(select(length > 0))')
-            changelogs=$(
-              NUR_PACKAGES=$NUR_PACKAGES nix eval --impure --json --no-write-lock-file --expr '
-                let
-                  repo = builtins.getFlake ("path:" + toString ./.);
-                  names = builtins.fromJSON (builtins.getEnv "NUR_PACKAGES");
-                  systems = builtins.attrNames repo.legacyPackages;
-                  packagesFor = system: builtins.getAttr system repo.legacyPackages;
-                  changelog = name:
-                    let
-                      available = builtins.filter (
-                        system: builtins.hasAttr name (packagesFor system)
-                      ) systems;
-                      selected = packagesFor (builtins.head available);
-                    in
-                    if available == [ ] then
-                      ""
-                    else
-                      (builtins.getAttr name selected).meta.changelog or "";
-                in
-                builtins.listToAttrs (map (name: { inherit name; value = changelog name; }) names)
-              '
-            )
-          fi
-
-          titles=()
-          urls=()
-          while IFS=$'\t' read -r package old_version new_version; do
-            url=$(jq --raw-output --arg name "$package" '.[$name] // ""' <<<"$changelogs")
-            titles+=("$package: $old_version -> $new_version")
-            urls+=("$url")
-          done <"$entries"
-
-          if grep --quiet --line-regexp --fixed-strings flake.lock "$RUNNER_TEMP/changed-files"; then
-            old_rev=$(git show HEAD:flake.lock | jq --exit-status --raw-output '.nodes.nixpkgs.locked.rev')
-            new_rev=$(jq --exit-status --raw-output '.nodes.nixpkgs.locked.rev' flake.lock)
-            titles+=("nixpkgs: ${old_rev:0:8} -> ${new_rev:0:8}")
-            urls+=("https://github.com/NixOS/nixpkgs/compare/${old_rev}...${new_rev}")
-          fi
-
-          if ((${#titles[@]} == 0)); then
-            title="docs(readme): refresh package index"
-            body="Regenerate the package index from evaluated flake metadata."
-          elif ((${#titles[@]} == 1)); then
-            title="${titles[0]}"
-            body="${urls[0]}"
-          else
-            title=$(printf '%s, ' "${titles[@]}")
-            title=${title%, }
-            # Pull request titles cap at 256, and the squash subject also
-            # appends the pull request number.
-            if ((${#title} > 240)); then
-              title="${titles[0]} (+$((${#titles[@]} - 1)))"
-            fi
-            body=""
-            for ((i = 0; i < ${#titles[@]}; i++)); do
-              if ((i > 0)); then
-                body+=$'\n\n'
-              fi
-              body+="${titles[i]}"
-              if [[ -n ${urls[i]} ]]; then
-                body+=$'\n'"${urls[i]}"
-              fi
-            done
-          fi
-
-          if [[ -s $RUNNER_TEMP/failed-updates ]]; then
-            if [[ -n $body ]]; then
-              body+=$'\n\n'
-            fi
-            body+="Failed updaters, left unchanged:"$'\n'
-            body+=$(sed 's/^/- /' "$RUNNER_TEMP/failed-updates")
-          fi
-
-          if [[ -n $body ]]; then
-            message="${title}"$'\n\n'"${body}"
-          else
-            message="$title"
-          fi
-
-          {
-            echo "title<<UPDATE_TITLE_EOF"
-            printf '%s\n' "$title"
-            echo "UPDATE_TITLE_EOF"
-            echo "body<<UPDATE_BODY_EOF"
-            printf '%s\n' "$body"
-            echo "UPDATE_BODY_EOF"
-            echo "message<<UPDATE_MESSAGE_EOF"
-            printf '%s\n' "$message"
-            echo "UPDATE_MESSAGE_EOF"
-          } >>"$GITHUB_OUTPUT"
+        run: ./scripts/summarize-updates.sh "$RUNNER_TEMP/changed-files" "$RUNNER_TEMP/failed-updates"
 
       - name: Validate update
         if: steps.detect.outputs.changed == 'true'
-        # Current system only, and no build pass: the updaters already built
-        # every changed candidate, and an unrelated package should not be
-        # rebuilt from scratch just to publish a version bump.
+        # Changed candidates were already built by their updaters.
         run: ./scripts/check.sh --no-build --current-system
 
       - name: Serialize validated patch
@@ -278,6 +170,7 @@ jobs:
     needs: update
     if: needs.update.outputs.changed == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
@@ -305,11 +198,6 @@ jobs:
           title: ${{ needs.update.outputs.title }}
           body: ${{ needs.update.outputs.body }}
           assignees: 27Aaron
-          labels: |
-            automation
-            documentation
-            package
-            source-update
 
   merge:
     name: Merge
@@ -317,20 +205,7 @@ jobs:
     if: needs.update.outputs.changed == 'true' && needs.update.outputs.failed != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    permissions:
-      contents: write
-      pull-requests: write
-    env:
-      UPDATE_PR_TOKEN: ${{ secrets.UPDATE_PR_TOKEN }}
     steps:
-      - name: Require automation token
-        shell: bash
-        run: |
-          if [[ -z $UPDATE_PR_TOKEN ]]; then
-            echo "::notice::UPDATE_PR_TOKEN is not configured; the update pull request stays open for manual merge" >&2
-            exit 1
-          fi
-
       - name: Wait for checks and merge
         shell: bash
         env:
@@ -341,31 +216,39 @@ jobs:
           set -o nounset
           set -o pipefail
 
+          if [[ -z ${GH_TOKEN:-} ]]; then
+            echo "::notice::UPDATE_PR_TOKEN is not configured; the update pull request stays open for manual merge" >&2
+            exit 1
+          fi
+
           readonly pr_branch="automation/update-sources"
 
-          state=$(gh pr view "$pr_branch" --json state --jq .state)
+          mapfile -t pr_before < <(
+            gh pr view "$pr_branch" --json state,headRefOid --jq '.state, .headRefOid'
+          )
+          state=${pr_before[0]}
+          head_sha=${pr_before[1]}
           if [[ $state != "OPEN" ]]; then
             echo "Update pull request is not open (state: $state); nothing to merge"
             exit 0
           fi
 
-          head_sha=$(gh pr view "$pr_branch" --json headRefOid --jq .headRefOid)
           if ! gh pr checks "$pr_branch" --watch --fail-fast --interval 30; then
             echo "::error::Checks on the update pull request failed; leaving it open for inspection" >&2
             exit 1
           fi
 
-          current_sha=$(gh pr view "$pr_branch" --json headRefOid --jq .headRefOid)
+          pr_after=$(gh pr view "$pr_branch" --json headRefOid,number,title,body)
+          current_sha=$(jq --exit-status --raw-output .headRefOid <<<"$pr_after")
           if [[ $current_sha != "$head_sha" ]]; then
             echo "::error::New commits appeared while waiting for checks; this run merges nothing" >&2
             exit 1
           fi
 
-          # The branch commit has no pull request number yet. The squash onto
-          # main is the merge, so the number goes on that subject.
-          number=$(gh pr view "$pr_branch" --json number --jq .number)
-          title=$(gh pr view "$pr_branch" --json title --jq .title)
-          body=$(gh pr view "$pr_branch" --json body --jq .body)
+          # gh pr merge --subject omits the PR number unless appended explicitly.
+          number=$(jq --exit-status --raw-output .number <<<"$pr_after")
+          title=$(jq --exit-status --raw-output .title <<<"$pr_after")
+          body=$(jq --raw-output '.body // ""' <<<"$pr_after")
           if [[ $title != *" (#${number})" ]]; then
             title="${title} (#${number})"
           fi
