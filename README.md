@@ -57,17 +57,6 @@ The flake already points Nix at the cache through `nixConfig`. Accept that confi
 
 </details>
 <details>
-<summary><strong><a href="https://github.com/deepseek-ai/deepseek-harness">dsh-desktop</a></strong> - Electron desktop shell for DeepSeek Harness</summary>
-
-- **License**: MIT
-- **Homepage**: https://github.com/deepseek-ai/deepseek-harness
-- **Usage**: `nix run github:27Aaron/nur-packages#dsh-desktop`
-- **Documentation**: [README.md](./pkgs/by-name/ds/dsh-desktop/README.md)
-- **Platforms**: Linux
-- **Nix**: [package.nix](./pkgs/by-name/ds/dsh-desktop/package.nix)
-
-</details>
-<details>
 <summary><strong><a href="https://github.com/P3TERX/GeoLite.mmdb">geolite2</a></strong> - MaxMind GeoLite2 ASN, City, and Country databases</summary>
 
 - **License**: CC-BY-SA-4.0
@@ -83,15 +72,6 @@ The flake already points Nix at the cache through `nixConfig`. Accept that confi
 - **Usage**: `nix run github:27Aaron/nur-packages#kotonoha`
 - **Platforms**: Linux
 - **Nix**: [package.nix](./pkgs/by-name/ko/kotonoha/package.nix)
-
-</details>
-<details>
-<summary><strong><a href="https://github.com/27Aaron/WeRead-Kit">weread-kit</a></strong> - WeRead account management and reading challenge automation</summary>
-
-- **License**: MIT
-- **Homepage**: https://github.com/27Aaron/WeRead-Kit
-- **Usage**: `nix run github:27Aaron/nur-packages#weread-kit`
-- **Nix**: [package.nix](./pkgs/by-name/we/weread-kit/package.nix)
 
 </details>
 <!--END_SECTION:packages-->

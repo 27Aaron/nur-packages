@@ -86,7 +86,7 @@ write_json_data() {
 }
 
 # Dotted numeric versions only: 1.2.10 compares greater than 1.2.9. Pre-release
-# versions need their own comparison; dsh-desktop keeps one.
+# versions need their own comparison.
 version_greater() {
   local left=$1
   local right=$2
