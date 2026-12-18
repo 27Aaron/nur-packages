@@ -3,10 +3,6 @@
 </div>
 
 <p align="center">
-  Personal Nix User Repository built against <code>nixpkgs-unstable</code> for <code>aarch64-darwin</code>, <code>aarch64-linux</code>, and <code>x86_64-linux</code>.
-</p>
-
-<p align="center">
   <img src="https://raw.githubusercontent.com/catppuccin/catppuccin/main/assets/palette/macchiato.png" width="400" alt="Catppuccin Macchiato palette">
 </p>
 
