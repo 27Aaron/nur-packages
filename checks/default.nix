@@ -1,7 +1,19 @@
 {
   pkgs,
+  apps,
   repositoryRoot,
 }:
+let
+  appChecks = pkgs.lib.mapAttrs' (
+    name: app:
+    pkgs.lib.nameValuePair "repo-app-${name}" (
+      pkgs.runCommandLocal "repo-app-${name}" { } ''
+        test -x ${pkgs.lib.escapeShellArg app.program}
+        touch "$out"
+      ''
+    )
+  ) apps;
+in
 {
   repo-discovery = import ./discover.nix { inherit pkgs; };
 
@@ -29,11 +41,8 @@
         find ${repositoryRoot} -type f -name '*.sh' \
           ! -path '*/scripts/update-lib.sh' \
           -exec shellcheck --shell=bash --external-sources --source-path=SCRIPTDIR {} +
-        actionlint ${repositoryRoot}/.github/workflows/*.yml
+        (cd ${repositoryRoot} && actionlint .github/workflows/*.yml)
         touch "$out"
       '';
-
-  repo-update-readme-app = import ../support/update-readme-package.nix { inherit pkgs; };
-
-  repo-update-app = import ../support/update-sources-package.nix { inherit pkgs; };
 }
+// appChecks

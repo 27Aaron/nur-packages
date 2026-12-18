@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -29,8 +29,6 @@ jobs:
         with:
           github_access_token: ${{ github.token }}
 
-      # Public cache. Fork pull requests have no token and only pull.
-      # Signing is managed by Cachix, so there is no signing key.
       - name: Set up Cachix
         uses: cachix/cachix-action@v18
         with:
@@ -38,10 +36,59 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 
-      # Same suite as a local ./scripts/check.sh --current-system: formatting,
-      # evaluation and a real build of the x86_64-linux checks and packages,
-      # the generated README table, updater coverage, shell syntax, the
-      # classic NUR selectors, and whitespace checks. aarch64-linux and
-      # aarch64-darwin are not instantiated here.
+      - name: Generate README when stale
+        id: readme
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        run: |
+          set -o errexit
+          set -o nounset
+          set -o pipefail
+
+          nix run path:.#update-readme
+
+          mapfile -d '' untracked_files < <(git ls-files --others --exclude-standard -z)
+          if ((${#untracked_files[@]} != 0)); then
+            echo "README generator created unexpected untracked files:" >&2
+            printf '%s\n' "${untracked_files[@]}" >&2
+            exit 1
+          fi
+
+          mapfile -d '' changed_files < <(git diff --name-only -z)
+          if ((${#changed_files[@]} > 1)) || { ((${#changed_files[@]} == 1)) && [[ ${changed_files[0]} != "README.md" ]]; }; then
+            echo "README generator changed unexpected files:" >&2
+            printf '%s\n' "${changed_files[@]}" >&2
+            exit 1
+          fi
+          if [[ ! -f README.md ]] || [[ -L README.md ]]; then
+            echo "README must be a regular file" >&2
+            exit 1
+          fi
+          if (($(wc -c <README.md) > 1048576)); then
+            echo "README exceeds the 1048576-byte safety limit" >&2
+            exit 1
+          fi
+
+          if ((${#changed_files[@]} == 0)); then
+            echo "changed=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git diff --check
+          nix run path:.#update-readme -- --check
+          cp -- README.md "$RUNNER_TEMP/README.md"
+          # Restore README.md so Validate still fails on stale content and triggers post-ci.
+          git checkout -- README.md
+          echo "changed=true" >>"$GITHUB_OUTPUT"
+
+      - name: Upload generated README
+        if: steps.readme.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: readme-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/README.md
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Validate
         run: ./scripts/check.sh --current-system

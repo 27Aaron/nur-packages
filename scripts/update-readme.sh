@@ -70,7 +70,7 @@ if ((file_status != 0)); then
   exit "$file_status"
 fi
 
-# The interpolation below belongs to Nix, not the shell.
+# Nix string interpolation inside single quotes.
 # shellcheck disable=SC2016
 nix eval --impure --json --expr '
   let
@@ -114,38 +114,23 @@ nix eval --impure --json --expr '
       ) packages;
     mergeMetadata =
       result: metadata:
-      let
-        mergeNames =
-          merged: names:
-          if names == [ ] then
+      lib.foldl'\'' (
+        merged: name:
+        let
+          value = metadata.${name};
+        in
+        if builtins.hasAttr name merged then
+          if merged.${name} == value then
             merged
           else
-            let
-              name = builtins.head names;
-              value = metadata.${name};
-              next =
-                if builtins.hasAttr name merged then
-                  if merged.${name} == value then
-                    merged
-                  else
-                    throw "Package metadata differs between supported systems: ${name}"
-                else
-                  merged // { ${name} = value; };
-            in
-            mergeNames next (builtins.tail names);
-      in
-      mergeNames result (builtins.attrNames metadata);
-    mergeAll =
-      result: metadataSets:
-      if metadataSets == [ ] then
-        result
-      else
-        mergeAll (mergeMetadata result (builtins.head metadataSets)) (builtins.tail metadataSets);
-    merged = mergeAll { } (
-      builtins.map (system: metadataFor repository.packages.${system}) systems
+            throw "Package metadata differs between supported systems: ${name}"
+        else
+          merged // { ${name} = value; }
+      ) result (builtins.attrNames metadata);
+    merged = lib.foldl'\'' mergeMetadata { } (
+      map (system: metadataFor repository.packages.${system}) systems
     );
-    # Systems the package is actually exposed on. meta.platforms is wider:
-    # cloudflared lists every Unix system, while this repository only builds three.
+    # Intersect with repository systems because meta.platforms can be wider (e.g. unix).
     canonical = builtins.mapAttrs (
       name: value:
       value
@@ -157,10 +142,13 @@ nix eval --impure --json --expr '
   if systems == [ ] then
     throw "The flake exposes no package systems"
   else
-    canonical
+    {
+      inherit systems;
+      packages = canonical;
+    }
 ' >"$metadata_file"
 
-: >"$rows_file"
+package_entries=()
 while IFS= read -r -d '' package_file; do
   package_directory=${package_file%/package.nix}
   package_name=${package_directory##*/}
@@ -168,57 +156,64 @@ while IFS= read -r -d '' package_file; do
   if [[ -f $package_directory/README.md && ! -L $package_directory/README.md ]]; then
     documentation="$package_directory/README.md"
   fi
-
-  jq --exit-status --raw-output \
-    --arg name "$package_name" \
-    --arg path "$package_directory" \
-    --arg documentation "$documentation" \
-    '
-      def text:
-        tostring
-        | gsub("[\\r\\n\\t]+"; " ")
-        | gsub("<"; "&lt;")
-        | gsub(">"; "&gt;");
-
-      # The common case is every supported system, so the entry stays quiet.
-      def platform_note:
-        if . == ["aarch64-darwin", "aarch64-linux", "x86_64-linux"] then ""
-        elif . == ["aarch64-linux", "x86_64-linux"] then "Linux"
-        elif . == ["aarch64-darwin"] then "Darwin"
-        else map(text) | join(", ")
-        end;
-
-      .[$name] as $package
-      | if $package == null then
-          error("Package output is missing: " + $name)
-        elif ($package.description // "") == "" then
-          error("Package description is missing: " + $name)
-        elif ($package.homepage // "") == "" then
-          error("Package homepage is missing: " + $name)
-        elif ($package.license // "") == "" then
-          error("Package license is missing: " + $name)
-        elif ($package.platforms | type) != "array" or ($package.platforms | length) == 0 then
-          error("Package platforms are missing: " + $name)
-        else
-          "<details>\n"
-          + "<summary><strong><a href=\"" + ($package.homepage | text) + "\">" + ($name | text) + "</a></strong> - "
-          + ($package.description | text) + "</summary>\n\n"
-          + "- **License**: " + ($package.license | text) + "\n"
-          + "- **Homepage**: " + ($package.homepage | text) + "\n"
-          + (if ($package.mainProgram // "") == "" then ""
-             else "- **Usage**: `nix run github:27Aaron/nur-packages#" + ($name | text) + "`\n"
-             end)
-          + (if $documentation == "" then ""
-             else "- **Documentation**: [README.md](./" + $documentation + ")\n"
-             end)
-          + (if ($package.platforms | platform_note) == "" then ""
-             else "- **Platforms**: " + ($package.platforms | platform_note) + "\n"
-             end)
-          + "- **Nix**: [package.nix](./" + $path + "/package.nix)\n"
-          + "\n</details>"
-        end
-    ' "$metadata_file" >>"$rows_file"
+  package_entries+=("$package_name" "$package_directory" "$documentation")
 done <"$package_files"
+
+jq --exit-status --raw-output '
+  def text:
+    tostring
+    | gsub("[\\r\\n\\t]+"; " ")
+    | gsub("<"; "&lt;")
+    | gsub(">"; "&gt;");
+
+  def platform_note($all_systems):
+    if . == $all_systems then ""
+    elif . == ($all_systems | map(select(endswith("-linux")))) then "Linux"
+    elif . == ($all_systems | map(select(endswith("-darwin")))) then "Darwin"
+    else map(text) | join(", ")
+    end;
+
+  .systems as $systems
+  | .packages as $packages
+  | $ARGS.positional as $args
+  | range(0; $args | length; 3)
+  | {
+      name: $args[.],
+      path: $args[. + 1],
+      documentation: $args[. + 2]
+    }
+  | . as $entry
+  | $packages[$entry.name] as $package
+  | if $package == null then
+      error("Package output is missing: " + $entry.name)
+    elif ($package.description // "") == "" then
+      error("Package description is missing: " + $entry.name)
+    elif ($package.homepage // "") == "" then
+      error("Package homepage is missing: " + $entry.name)
+    elif ($package.license // "") == "" then
+      error("Package license is missing: " + $entry.name)
+    elif ($package.platforms | type) != "array" or ($package.platforms | length) == 0 then
+      error("Package platforms are missing: " + $entry.name)
+    else
+      ($package.platforms | platform_note($systems)) as $platform_note
+      | "<details>\n"
+      + "<summary><strong><a href=\"" + ($package.homepage | text) + "\">" + ($entry.name | text) + "</a></strong> - "
+      + ($package.description | text) + "</summary>\n\n"
+      + "- **License**: " + ($package.license | text) + "\n"
+      + "- **Homepage**: " + ($package.homepage | text) + "\n"
+      + (if ($package.mainProgram // "") == "" then ""
+         else "- **Usage**: `nix run github:27Aaron/nur-packages#" + ($entry.name | text) + "`\n"
+         end)
+      + (if $entry.documentation == "" then ""
+         else "- **Documentation**: [README.md](./" + $entry.documentation + ")\n"
+         end)
+      + (if $platform_note == "" then ""
+         else "- **Platforms**: " + $platform_note + "\n"
+         end)
+      + "- **Nix**: [package.nix](./" + $entry.path + "/package.nix)\n"
+      + "\n</details>"
+    end
+' "$metadata_file" --args "${package_entries[@]}" >"$rows_file"
 
 {
   printf '\n'

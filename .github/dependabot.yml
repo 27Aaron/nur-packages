@@ -6,10 +6,6 @@ updates:
       interval: "weekly"
     assignees:
       - "27Aaron"
-    labels:
-      - "automation"
-      - "dependencies"
-      - "github_actions"
     commit-message:
       prefix: "build"
       include: "scope"

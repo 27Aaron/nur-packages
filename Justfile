@@ -5,12 +5,12 @@ fmt:
     nix fmt
 
 # Run the complete local validation suite.
-check:
-    ./scripts/check.sh
+check *args:
+    ./scripts/check.sh {{ args }}
 
 # Update package versions and hashes.
-update:
-    nix run path:.#update-sources
+update *packages:
+    nix run path:.#update-sources -- {{ packages }}
 
 # Update the generated README package table.
 readme:

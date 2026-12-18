@@ -1,19 +1,24 @@
-name: README publish
+name: Post-CI
 
 on:
   workflow_run:
     workflows:
-      - README
+      - CI
     types:
       - completed
 
 permissions: {}
 
+concurrency:
+  group: post-ci-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
 jobs:
-  publish:
-    name: Publish
+  # Security boundary: runs on the default branch with UPDATE_PR_TOKEN; never execute PR code.
+  publish-readme:
+    name: Publish README
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.pull_requests[0].head.repo.id == github.event.repository.id
     runs-on: ubuntu-24.04
@@ -28,7 +33,20 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
-            const pullRequests = context.payload.workflow_run.pull_requests ?? [];
+            const run = context.payload.workflow_run;
+            const artifactName = `readme-${run.id}-${run.run_attempt}`;
+            const { data: artifacts } = await github.rest.actions.listWorkflowRunArtifacts({
+              ...context.repo,
+              run_id: run.id,
+              name: artifactName,
+            });
+            if (!artifacts.artifacts.some((artifact) => artifact.name === artifactName && !artifact.expired)) {
+              core.notice("No README artifact was uploaded; skipping README publish.");
+              core.setOutput("current", "false");
+              return;
+            }
+
+            const pullRequests = run.pull_requests ?? [];
             if (pullRequests.length !== 1) {
               core.notice("The workflow run is not associated with exactly one pull request.");
               core.setOutput("current", "false");
@@ -48,7 +66,7 @@ jobs:
               pullRequest.base.repo.id !== repositoryId ||
               headRepositoryId !== repositoryId ||
               pullRequest.head.ref === context.payload.repository.default_branch ||
-              pullRequest.head.sha !== context.payload.workflow_run.head_sha
+              pullRequest.head.sha !== run.head_sha
             ) {
               core.notice("The pull request head is closed, external, protected, or no longer current.");
               core.setOutput("current", "false");
@@ -107,7 +125,7 @@ jobs:
               echo "README must be a regular file: $readme" >&2
               exit 1
             fi
-            if (( $(wc -c <"$readme") > maximum_size )); then
+            if (($(wc -c <"$readme") > maximum_size)); then
               echo "README exceeds the $maximum_size-byte safety limit: $readme" >&2
               exit 1
             fi
@@ -147,17 +165,6 @@ jobs:
           git -C "$checkout_directory" diff --check
           echo "changed=true" >>"$GITHUB_OUTPUT"
 
-      - name: Require publishing token
-        if: steps.validate.outputs.changed == 'true'
-        env:
-          UPDATE_PR_TOKEN: ${{ secrets.UPDATE_PR_TOKEN }}
-        shell: bash
-        run: |
-          if [[ -z $UPDATE_PR_TOKEN ]]; then
-            echo "UPDATE_PR_TOKEN is required to publish README updates" >&2
-            exit 1
-          fi
-
       - name: Revalidate pull request head
         if: steps.validate.outputs.changed == 'true'
         uses: actions/github-script@v9
@@ -196,6 +203,11 @@ jobs:
           set -o nounset
           set -o pipefail
 
+          if [[ -z $GH_TOKEN ]]; then
+            echo "UPDATE_PR_TOKEN is required to publish README updates" >&2
+            exit 1
+          fi
+
           git check-ref-format "refs/heads/$HEAD_REF"
           gh auth setup-git
           git -C pull-request config user.name "Aaron's Agent"
@@ -208,3 +220,83 @@ jobs:
           git -C pull-request push \
             --force-with-lease="refs/heads/$HEAD_REF:$HEAD_SHA" \
             origin "HEAD:refs/heads/$HEAD_REF"
+
+  merge:
+    name: Merge
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Merge when the author is trusted
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_PR_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        shell: bash
+        run: |
+          set -o errexit
+          set -o nounset
+          set -o pipefail
+
+          if [[ -z ${GH_TOKEN:-} ]]; then
+            echo "::notice::UPDATE_PR_TOKEN is not configured; leaving the pull request open" >&2
+            exit 0
+          fi
+          if [[ -z ${PR_NUMBER:-} ]]; then
+            echo "CI run is not associated with a same-repository pull request"
+            exit 0
+          fi
+
+          mapfile -t pr_fields < <(
+            gh pr view "$PR_NUMBER" \
+              --json author,headRefName,headRefOid,headRepository,isDraft,state \
+              --jq '.author.login, .headRepository.nameWithOwner, .headRefName, .headRefOid, .state, (.isDraft | tostring)'
+          )
+          author=${pr_fields[0]}
+          head_repository=${pr_fields[1]}
+          head_ref=${pr_fields[2]}
+          head_sha=${pr_fields[3]}
+          state=${pr_fields[4]}
+          draft=${pr_fields[5]}
+
+          if [[ $state != "OPEN" || $draft != "false" ]]; then
+            echo "Pull request #$PR_NUMBER is $state (draft: $draft); nothing to merge"
+            exit 0
+          fi
+          if [[ $head_repository != "$GH_REPO" ]]; then
+            echo "Pull request #$PR_NUMBER is from $head_repository; not merging a fork"
+            exit 0
+          fi
+          if [[ $head_ref == "automation/update-sources" ]]; then
+            echo "The dependency updater merges this branch itself when no updater failed"
+            exit 0
+          fi
+
+          case $author in
+            27Aaron | 3ayonara | app/dependabot | dependabot\[bot\]) ;;
+            *)
+              echo "Author $author is not auto-merged"
+              exit 0
+              ;;
+          esac
+
+          if [[ $head_sha != "$HEAD_SHA" ]]; then
+            echo "Pull request moved to $head_sha after this CI run ($HEAD_SHA); this run merges nothing"
+            exit 0
+          fi
+
+          if ! gh pr checks "$PR_NUMBER" --watch --fail-fast --interval 20; then
+            echo "::error::Checks failed; leaving pull request #$PR_NUMBER open" >&2
+            exit 1
+          fi
+
+          current_sha=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
+          if [[ $current_sha != "$HEAD_SHA" ]]; then
+            echo "::error::New commits appeared while waiting for checks; this run merges nothing" >&2
+            exit 1
+          fi
+
+          gh pr merge --squash --delete-branch "$PR_NUMBER"

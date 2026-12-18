@@ -2,6 +2,9 @@ set -o errexit
 set -o nounset
 set -o pipefail
 
+repository_root=$(git rev-parse --show-toplevel)
+cd "$repository_root"
+
 list_files() {
   local status
 
@@ -18,9 +21,6 @@ list_files() {
   return "$status"
 }
 
-# Optional arguments restrict the run to named packages; without arguments
-# every discovered updater runs. Validate the request up front so a typo
-# cannot silently update nothing.
 if (( $# > 0 )); then
   shopt -s nullglob
   for package in "$@"; do
@@ -39,10 +39,6 @@ if (( $# > 0 )); then
   shopt -u nullglob
 fi
 
-# Failure isolation: one failing updater must not block updates for the
-# remaining packages. Failures are collected, reported at the end, and still
-# turn the exit status non-zero; optional NUR_UPDATE_FAILURES_FILE receives
-# the failed package names for callers that publish partial updates.
 failures_file=$(mktemp)
 cleanup() {
   rm -f "$failures_file"

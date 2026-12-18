@@ -2,6 +2,10 @@ set -o errexit
 set -o nounset
 set -o pipefail
 
+readonly hashes_file="$script_directory/hashes.json"
+readonly package_name="${script_directory##*/}"
+readonly package_file="${script_directory#"$repository_root"/}/package.nix"
+
 readonly dummy_sha256="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 readonly candidate_expression='
   let
@@ -28,6 +32,20 @@ github_api() {
   curl --fail --silent --show-error --location "${headers[@]}" "$url"
 }
 
+github_latest_release() {
+  local repo=$1
+  github_api "https://api.github.com/repos/${repo}/releases/latest" \
+    | jq --exit-status 'select(.draft == false and .prerelease == false)'
+}
+
+release_version() {
+  local release=$1
+  local pattern=${2:-'^v(?<version>[0-9]+\.[0-9]+\.[0-9]+)$'}
+
+  jq --exit-status --raw-output --arg pattern "$pattern" \
+    '.tag_name | capture($pattern).version' <<<"$release"
+}
+
 prefetch_hash() {
   local url=$1
   local mode=${2:-flat}
@@ -44,12 +62,10 @@ prefetch_hash() {
 }
 
 build_candidate() {
-  local repository_root=$1
-  local package_path=$2
-  local version_data=$3
+  local version_data=$1
 
   NUR_REPOSITORY_ROOT=$repository_root \
-    NUR_PACKAGE_PATH=$package_path \
+    NUR_PACKAGE_PATH=$package_file \
     NUR_UPDATE_DATA=$version_data \
     nix build --impure --no-link --no-write-lock-file --expr "$candidate_expression"
 }
@@ -60,24 +76,8 @@ write_json_data() {
   local temporary
 
   temporary=$(mktemp "${file}.tmp.XXXXXX")
-  if jq . <<<"$data" >"$temporary"; then
-    :
-  else
-    local status=$?
-    rm -f "$temporary"
-    return "$status"
-  fi
-
-  if chmod 0644 "$temporary"; then
-    :
-  else
-    local status=$?
-    rm -f "$temporary"
-    return "$status"
-  fi
-
-  if mv "$temporary" "$file"; then
-    :
+  if jq . <<<"$data" >"$temporary" && chmod 0644 "$temporary" && mv "$temporary" "$file"; then
+    return 0
   else
     local status=$?
     rm -f "$temporary"
@@ -85,8 +85,6 @@ write_json_data() {
   fi
 }
 
-# Dotted numeric versions only: 1.2.10 compares greater than 1.2.9. Pre-release
-# versions need their own comparison.
 version_greater() {
   local left=$1
   local right=$2
@@ -99,8 +97,6 @@ version_greater() {
     ' >/dev/null
 }
 
-# Stop a run that would replace the pinned version with an older one. Equal
-# versions are not a downgrade; callers skip those before asking.
 require_newer_version() {
   local name=$1
   local current=$2
@@ -114,10 +110,21 @@ require_newer_version() {
   return 1
 }
 
-# The hash Nix reports after a build that was given dummy_sha256. The mismatch
-# is printed as "specified: <dummy>" followed later by "got: <real>", and the
-# first such pair is the one this build was asked to discover. Later mismatches
-# belong to dependencies and must not be picked up.
+prepare_version_update() {
+  local latest_version=$1
+  local current_version
+
+  current_version=$(jq --exit-status --raw-output '.version | strings | select(length > 0)' "$hashes_file")
+  if [[ $current_version == "$latest_version" ]]; then
+    echo "$package_name is already up to date ($current_version)"
+    exit 0
+  fi
+
+  require_newer_version "$package_name" "$current_version" "$latest_version"
+  echo "Updating $package_name from $current_version to $latest_version"
+}
+
+# Take only the first mismatch; later mismatches belong to dependencies.
 hash_from_build_log() {
   local build_log=$1
   local what=$2
@@ -140,4 +147,42 @@ hash_from_build_log() {
   fi
 
   printf '%s\n' "$got"
+}
+
+discover_build_hash() {
+  local candidate_data=$1
+  local what=$2
+
+  (
+    local build_log
+    build_log=$(mktemp)
+    trap 'rm -f "$build_log"' EXIT
+
+    if build_candidate "$candidate_data" >"$build_log" 2>&1; then
+      echo "The dummy $what unexpectedly succeeded" >&2
+      exit 1
+    fi
+
+    hash_from_build_log "$build_log" "$what"
+  )
+}
+
+hex_table_to_sri_json() {
+  while IFS=$'\t' read -r system hex; do
+    printf '%s\t%s\n' "$system" "$(nix hash convert --hash-algo sha256 --to sri "$hex")"
+  done \
+    | jq --exit-status --raw-input --slurp '
+        split("\n")
+        | map(select(length > 0))
+        | map(split("\t") | {key: .[0], value: .[1]})
+        | from_entries'
+}
+
+finish_update() {
+  local version_data=$1
+  local latest_version=$2
+
+  build_candidate "$version_data"
+  write_json_data "$hashes_file" "$version_data"
+  echo "Updated $package_name to $latest_version"
 }
