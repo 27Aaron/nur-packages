@@ -1,5 +1,8 @@
 {
   "version": "2026.12.1",
-  "hash": "sha256-TWTKb3hoUYVq98/abIlWfZl58ALByAYJ7hFWPjzI2N0=",
-  "vendorHash": "sha256-EL2tO5TddKnezZKDU9xkIeQH0POcsC0rGgu7q5AriDs="
+  "hashes": {
+    "aarch64-darwin": "sha256-nWMsyhpEmI3Bc6feNIWJ5bC9tn03kD8EdN+w1iIVrrs=",
+    "aarch64-linux": "sha256-tXeYTAdLN1R3UyZndZFTQMrzG0OJPSb2IJO+wXK4muk=",
+    "x86_64-linux": "sha256-CxHQfWWkOmbaX5qIOo3v6KpdoNabTPz0YWAc0yy/dlc="
+  }
 }
