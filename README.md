@@ -74,6 +74,15 @@ The flake already points Nix at the cache through `nixConfig`. Accept that confi
 - **Nix**: [package.nix](./pkgs/by-name/ko/kotonoha/package.nix)
 
 </details>
+<details>
+<summary><strong><a href="https://github.com/27Aaron/PeraPera">perapera</a></strong> - Self-hosted reading management platform</summary>
+
+- **License**: GPL-3.0-only
+- **Homepage**: https://github.com/27Aaron/PeraPera
+- **Usage**: `nix run github:27Aaron/nur-packages#perapera`
+- **Nix**: [package.nix](./pkgs/by-name/pe/perapera/package.nix)
+
+</details>
 <!--END_SECTION:packages-->
 
 ## Thanks
