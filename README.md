@@ -3,18 +3,66 @@
 </div>
 
 <p align="center">
+  Personal Nix User Repository built against <code>nixpkgs-unstable</code> for <code>aarch64-darwin</code>, <code>aarch64-linux</code>, and <code>x86_64-linux</code>.
+</p>
+
+<p align="center">
   <img src="https://raw.githubusercontent.com/catppuccin/catppuccin/main/assets/palette/macchiato.png" width="400" alt="Catppuccin Macchiato palette">
 </p>
 
 <p align="center">
+  <a href="https://github.com/27Aaron/nur-packages/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/27Aaron/nur-packages/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI&color=A6DA95&logoColor=D9E0EE&labelColor=302D41"></a>
+  <a href="https://aaron.cachix.org"><img alt="Cachix" src="https://img.shields.io/badge/cachix-aaron-8AADF4?style=for-the-badge&logo=nixos&logoColor=D9E0EE&labelColor=302D41"></a>
   <a href="https://github.com/27Aaron/nur-packages/stargazers"><img alt="Stargazers" src="https://img.shields.io/github/stars/27Aaron/nur-packages?style=for-the-badge&logo=starship&color=C9CBFF&logoColor=D9E0EE&labelColor=302D41"></a>
-  <a href="https://github.com/27Aaron/nur-packages/forks"><img alt="Forks" src="https://img.shields.io/github/forks/27Aaron/nur-packages?style=for-the-badge&logo=forgejo&color=F2CDCD&logoColor=D9E0EE&labelColor=302D41"></a>
-  <a href="https://github.com/27Aaron/nur-packages/commits/"><img alt="Commit activity" src="https://img.shields.io/github/commit-activity/y/27Aaron/nur-packages?style=for-the-badge&logo=upptime&color=B5E8E0&logoColor=D9E0EE&labelColor=302D41"></a>
+  <a href="https://github.com/27Aaron/nur-packages/commits/main"><img alt="Commit activity" src="https://img.shields.io/github/commit-activity/y/27Aaron/nur-packages?style=for-the-badge&logo=upptime&color=B5E8E0&logoColor=D9E0EE&labelColor=302D41"></a>
 </p>
 
-## Binary cache
+## Packages
 
-The flake already points Nix at the cache through `nixConfig`. Accept that configuration when prompted, or add it once for the whole system:
+<!--START_SECTION:packages-->
+
+| Package | Version | Description | License |
+| --- | --- | --- | --- |
+| [**bilihud**](./pkgs/by-name/bi/bilihud/package.nix) | [`0.7.2`](https://github.com/locez/bilihud/releases/tag/v0.7.2) | Bilibili live-stream danmaku overlay for fullscreen games | MIT |
+| [**cloudflared**](./pkgs/by-name/cl/cloudflared/package.nix) | [`2026.12.1`](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.1) | Client for Cloudflare Tunnel, Access, and DNS over HTTPS | Apache-2.0 |
+| [**geolite2**](./pkgs/by-name/ge/geolite2/package.nix) | [`2026.12.16`](https://github.com/P3TERX/GeoLite.mmdb/releases/tag/2026.12.16) | MaxMind GeoLite2 ASN, City, and Country databases | CC-BY-SA-4.0 |
+| [**kotonoha**](./pkgs/by-name/ko/kotonoha/package.nix) | [`0.4.1`](https://github.com/locez/kotonoha/releases/tag/v0.4.1) | Linux desktop lyrics overlay for MPRIS players | LGPL-2.1-or-later, MIT |
+| [**mimotion**](./pkgs/by-name/mi/mimotion/package.nix) | [`4.1.0`](https://github.com/27Aaron/Mimotion/releases/tag/v4.1.0) | Self-hosted Xiaomi/Zepp auto step counter service | GPL-3.0-only |
+| [**perapera**](./pkgs/by-name/pe/perapera/package.nix) | [`0.6.1`](https://github.com/27Aaron/PeraPera/releases/tag/v0.6.1) | Self-hosted reading management platform | GPL-3.0-only |
+
+<!--END_SECTION:packages-->
+
+## Usage
+
+Run directly:
+
+```console
+nix run github:27Aaron/nur-packages#perapera
+```
+
+### Flakes
+
+Add as a flake input and enable the overlay in NixOS or `nix-darwin`:
+
+```nix
+# flake.nix
+{
+  inputs.nur-packages.url = "github:27Aaron/nur-packages";
+}
+```
+
+```nix
+# NixOS / nix-darwin module
+{ inputs, pkgs, ... }:
+{
+  nixpkgs.overlays = [ inputs.nur-packages.overlays.default ];
+  environment.systemPackages = [ pkgs.perapera ];
+}
+```
+
+### Binary cache
+
+CI pushes `x86_64-linux` builds to [aaron.cachix.org](https://aaron.cachix.org). Flakes configure it via `nixConfig` when prompted, or add it once system-wide:
 
 ```nix
 {
@@ -23,76 +71,47 @@ The flake already points Nix at the cache through `nixConfig`. Accept that confi
 }
 ```
 
-## Packages
+<details>
+<summary>Other usage (without overlay &amp; without flakes)</summary>
+
+**Without overlay**:
 
 ```nix
+{ inputs, pkgs, ... }:
 {
-  inputs.nur-packages.url = "github:27Aaron/nur-packages";
-
-  # In a NixOS or nix-darwin module:
-  environment.systemPackages = with inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}; [
-    cloudflared
+  environment.systemPackages = [
+    inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}.perapera
   ];
 }
 ```
 
-<!--START_SECTION:packages-->
+**Without flakes**:
 
-<details>
-<summary><strong><a href="https://github.com/locez/bilihud">bilihud</a></strong> - Bilibili live-stream danmaku overlay for fullscreen games</summary>
-
-- **License**: MIT
-- **Homepage**: https://github.com/locez/bilihud
-- **Usage**: `nix run github:27Aaron/nur-packages#bilihud`
-- **Nix**: [package.nix](./pkgs/by-name/bi/bilihud/package.nix)
-
-</details>
-<details>
-<summary><strong><a href="https://github.com/cloudflare/cloudflared">cloudflared</a></strong> - Client for Cloudflare Tunnel, Access, and DNS over HTTPS</summary>
-
-- **License**: Apache-2.0
-- **Homepage**: https://github.com/cloudflare/cloudflared
-- **Usage**: `nix run github:27Aaron/nur-packages#cloudflared`
-- **Nix**: [package.nix](./pkgs/by-name/cl/cloudflared/package.nix)
+```nix
+let
+  pkgs = import <nixpkgs> { };
+  nur = import (builtins.fetchTarball "https://github.com/27Aaron/nur-packages/archive/main.tar.gz") {
+    inherit pkgs;
+  };
+in
+nur.perapera
+```
 
 </details>
-<details>
-<summary><strong><a href="https://github.com/P3TERX/GeoLite.mmdb">geolite2</a></strong> - MaxMind GeoLite2 ASN, City, and Country databases</summary>
 
-- **License**: CC-BY-SA-4.0
-- **Homepage**: https://github.com/P3TERX/GeoLite.mmdb
-- **Nix**: [package.nix](./pkgs/by-name/ge/geolite2/package.nix)
+<details>
+<summary>Development</summary>
+
+Packages live under `pkgs/by-name/<prefix>/<name>/package.nix` and are discovered automatically alongside `apps/`, `lib/`, and `overlays/`.
+
+| Command | Purpose |
+| --- | --- |
+| `just check` / `./scripts/check.sh` | Run formatting, flake checks, README check, linting, and NUR selectors |
+| `just fmt` / `nix fmt` | Format Nix files |
+| `just readme` / `nix run .#update-readme` | Regenerate the package table |
+| `just update [pkg ...]` / `nix run .#update-sources` | Update versions, hashes, and the README table |
 
 </details>
-<details>
-<summary><strong><a href="https://github.com/locez/kotonoha">kotonoha</a></strong> - Linux desktop lyrics overlay for MPRIS players</summary>
-
-- **License**: LGPL-2.1-or-later, MIT
-- **Homepage**: https://github.com/locez/kotonoha
-- **Usage**: `nix run github:27Aaron/nur-packages#kotonoha`
-- **Platforms**: Linux
-- **Nix**: [package.nix](./pkgs/by-name/ko/kotonoha/package.nix)
-
-</details>
-<details>
-<summary><strong><a href="https://github.com/27Aaron/Mimotion">mimotion</a></strong> - Self-hosted Xiaomi/Zepp auto step counter service</summary>
-
-- **License**: GPL-3.0-only
-- **Homepage**: https://github.com/27Aaron/Mimotion
-- **Usage**: `nix run github:27Aaron/nur-packages#mimotion`
-- **Nix**: [package.nix](./pkgs/by-name/mi/mimotion/package.nix)
-
-</details>
-<details>
-<summary><strong><a href="https://github.com/27Aaron/PeraPera">perapera</a></strong> - Self-hosted reading management platform</summary>
-
-- **License**: GPL-3.0-only
-- **Homepage**: https://github.com/27Aaron/PeraPera
-- **Usage**: `nix run github:27Aaron/nur-packages#perapera`
-- **Nix**: [package.nix](./pkgs/by-name/pe/perapera/package.nix)
-
-</details>
-<!--END_SECTION:packages-->
 
 ## Thanks
 

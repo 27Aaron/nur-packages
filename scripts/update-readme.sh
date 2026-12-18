@@ -102,8 +102,9 @@ nix eval --impure --json --expr '
           throw "Package license has no SPDX id or short name: ${name}"
         else
           {
+            version = package.version or "";
             description = package.meta.description or "";
-            mainProgram = package.meta.mainProgram or "";
+            changelog = package.meta.changelog or "";
             inherit license;
             homepage =
               if builtins.isList homepage then
@@ -130,22 +131,11 @@ nix eval --impure --json --expr '
     merged = lib.foldl'\'' mergeMetadata { } (
       map (system: metadataFor repository.packages.${system}) systems
     );
-    # Intersect with repository systems because meta.platforms can be wider (e.g. unix).
-    canonical = builtins.mapAttrs (
-      name: value:
-      value
-      // {
-        platforms = builtins.filter (system: repository.packages.${system} ? ${name}) systems;
-      }
-    ) merged;
   in
   if systems == [ ] then
     throw "The flake exposes no package systems"
   else
-    {
-      inherit systems;
-      packages = canonical;
-    }
+    merged
 ' >"$metadata_file"
 
 package_entries=()
@@ -160,21 +150,14 @@ while IFS= read -r -d '' package_file; do
 done <"$package_files"
 
 jq --exit-status --raw-output '
-  def text:
+  def cell:
     tostring
     | gsub("[\\r\\n\\t]+"; " ")
+    | gsub("\\|"; "\\|")
     | gsub("<"; "&lt;")
     | gsub(">"; "&gt;");
 
-  def platform_note($all_systems):
-    if . == $all_systems then ""
-    elif . == ($all_systems | map(select(endswith("-linux")))) then "Linux"
-    elif . == ($all_systems | map(select(endswith("-darwin")))) then "Darwin"
-    else map(text) | join(", ")
-    end;
-
-  .systems as $systems
-  | .packages as $packages
+  . as $packages
   | $ARGS.positional as $args
   | range(0; $args | length; 3)
   | {
@@ -186,38 +169,33 @@ jq --exit-status --raw-output '
   | $packages[$entry.name] as $package
   | if $package == null then
       error("Package output is missing: " + $entry.name)
+    elif ($package.version // "") == "" then
+      error("Package version is missing: " + $entry.name)
     elif ($package.description // "") == "" then
       error("Package description is missing: " + $entry.name)
     elif ($package.homepage // "") == "" then
       error("Package homepage is missing: " + $entry.name)
     elif ($package.license // "") == "" then
       error("Package license is missing: " + $entry.name)
-    elif ($package.platforms | type) != "array" or ($package.platforms | length) == 0 then
-      error("Package platforms are missing: " + $entry.name)
     else
-      ($package.platforms | platform_note($systems)) as $platform_note
-      | "<details>\n"
-      + "<summary><strong><a href=\"" + ($package.homepage | text) + "\">" + ($entry.name | text) + "</a></strong> - "
-      + ($package.description | text) + "</summary>\n\n"
-      + "- **License**: " + ($package.license | text) + "\n"
-      + "- **Homepage**: " + ($package.homepage | text) + "\n"
-      + (if ($package.mainProgram // "") == "" then ""
-         else "- **Usage**: `nix run github:27Aaron/nur-packages#" + ($entry.name | text) + "`\n"
-         end)
+      (if ($package.changelog // "") != "" then $package.changelog else $package.homepage end) as $release_url
+      | "[**" + ($entry.name | cell) + "**](./" + $entry.path + "/package.nix)"
       + (if $entry.documentation == "" then ""
-         else "- **Documentation**: [README.md](./" + $entry.documentation + ")\n"
+         else " ([docs](./" + $entry.documentation + "))"
          end)
-      + (if $platform_note == "" then ""
-         else "- **Platforms**: " + $platform_note + "\n"
-         end)
-      + "- **Nix**: [package.nix](./" + $entry.path + "/package.nix)\n"
-      + "\n</details>"
+      + " | [`" + ($package.version | cell) + "`](" + ($release_url | cell) + ")"
+      + " | " + ($package.description | cell)
+      + " | " + ($package.license | cell)
+      | "| " + . + " |"
     end
 ' "$metadata_file" --args "${package_entries[@]}" >"$rows_file"
 
 {
   printf '\n'
+  printf '| Package | Version | Description | License |\n'
+  printf '| --- | --- | --- | --- |\n'
   cat "$rows_file"
+  printf '\n'
 } >"$section_file"
 
 inside_section=false
