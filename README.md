@@ -1,16 +1,14 @@
-<div align="center">
-  <img src="https://img.shields.io/badge/Aaron%27s%20NUR%20Packages-5277C3.svg?style=for-the-badge&logo=nixos&logoColor=white" height="28" alt="Aaron's NUR Packages">
-</div>
+<h1 align="center">Aaron's NUR Packages</h1>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/catppuccin/catppuccin/main/assets/palette/macchiato.png" width="400" alt="Catppuccin Macchiato palette">
+  <img src="https://raw.githubusercontent.com/27Aaron/27Aaron/main/assets/dividers/laser.svg" width="520" alt="" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/27Aaron/nur-packages/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/27Aaron/nur-packages/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI&color=A6DA95&logoColor=D9E0EE&labelColor=302D41"></a>
-  <a href="https://aaron.cachix.org"><img alt="Cachix" src="https://img.shields.io/badge/cachix-aaron-8AADF4?style=for-the-badge&logo=nixos&logoColor=D9E0EE&labelColor=302D41"></a>
-  <a href="https://github.com/27Aaron/nur-packages/stargazers"><img alt="Stargazers" src="https://img.shields.io/github/stars/27Aaron/nur-packages?style=for-the-badge&logo=starship&color=C9CBFF&logoColor=D9E0EE&labelColor=302D41"></a>
-  <a href="https://github.com/27Aaron/nur-packages/commits/main"><img alt="Commit activity" src="https://img.shields.io/github/commit-activity/y/27Aaron/nur-packages?style=for-the-badge&logo=upptime&color=B5E8E0&logoColor=D9E0EE&labelColor=302D41"></a>
+  <a href="https://github.com/27Aaron/nur-packages/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/27Aaron/nur-packages/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI&color=F29A94&logoColor=8BC799&labelColor=1B1B1D" /><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/actions/workflow/status/27Aaron/nur-packages/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI&color=CE514F&logoColor=3D8051&labelColor=F7F2EE" /><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/27Aaron/nur-packages/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI&color=F29A94&logoColor=8BC799&labelColor=1B1B1D" /></picture></a>
+  <a href="https://aaron.cachix.org"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/cachix-aaron-F29A94?style=for-the-badge&logo=nixos&logoColor=C2A2E8&labelColor=1B1B1D" /><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/cachix-aaron-CE514F?style=for-the-badge&logo=nixos&logoColor=7D5EA0&labelColor=F7F2EE" /><img alt="Cachix" src="https://img.shields.io/badge/cachix-aaron-F29A94?style=for-the-badge&logo=nixos&logoColor=C2A2E8&labelColor=1B1B1D" /></picture></a>
+  <a href="https://github.com/27Aaron/nur-packages/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/27Aaron/nur-packages?style=for-the-badge&logo=starship&color=F29A94&logoColor=F2C478&labelColor=1B1B1D" /><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/stars/27Aaron/nur-packages?style=for-the-badge&logo=starship&color=CE514F&logoColor=B8781C&labelColor=F7F2EE" /><img alt="Stargazers" src="https://img.shields.io/github/stars/27Aaron/nur-packages?style=for-the-badge&logo=starship&color=F29A94&logoColor=F2C478&labelColor=1B1B1D" /></picture></a>
+  <a href="https://github.com/27Aaron/nur-packages/commits/main"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/commit-activity/y/27Aaron/nur-packages?style=for-the-badge&logo=upptime&color=F29A94&logoColor=7FB8DF&labelColor=1B1B1D" /><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/commit-activity/y/27Aaron/nur-packages?style=for-the-badge&logo=upptime&color=CE514F&logoColor=3D7AA3&labelColor=F7F2EE" /><img alt="Commit activity" src="https://img.shields.io/github/commit-activity/y/27Aaron/nur-packages?style=for-the-badge&logo=upptime&color=F29A94&logoColor=7FB8DF&labelColor=1B1B1D" /></picture></a>
 </p>
 
 ## Packages
