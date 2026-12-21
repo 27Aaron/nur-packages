@@ -1,4 +1,4 @@
-<h1 align="center">Aaron's NUR Packages</h1>
+<h3 align="center">Aaron's NUR Packages</h3>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/27Aaron/27Aaron/main/assets/dividers/laser.svg" width="520" alt="" />
